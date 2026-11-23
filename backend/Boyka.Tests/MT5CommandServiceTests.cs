@@ -139,4 +139,58 @@ public class MT5CommandServiceTests
         Assert.Equal(0, await context.TradeExecutions.CountAsync());
         Assert.Equal(MT5CommandStatus.Delivered, command.Status);
     }
+
+    [Fact]
+    public async Task AcknowledgeCommandAsync_PartialFillIsPartiallyFilledAndExecuted()
+    {
+        await using var context = CreateContext();
+        var accountId = Guid.NewGuid();
+        var command = BuildCommand(accountId, MT5CommandStatus.Delivered);
+        context.MT5Commands.Add(command);
+        await context.SaveChangesAsync();
+        var acknowledgement = FilledAcknowledgement(accountId);
+        acknowledgement.Status = "PARTIAL";
+        acknowledgement.ExecutedVolume = 0.005m;
+
+        await BuildService(context).AcknowledgeCommandAsync(command.Id, accountId, acknowledgement);
+
+        var execution = await context.TradeExecutions.SingleAsync();
+        Assert.Equal(TradeExecutionStatus.PartiallyFilled, execution.ExecutionStatus);
+        Assert.Equal(TradeOrderStatus.Executed, command.TradeOrder!.Status);
+    }
+
+    [Fact]
+    public async Task AcknowledgeCommandAsync_UnknownResultPreservesUnknownOrderState()
+    {
+        await using var context = CreateContext();
+        var accountId = Guid.NewGuid();
+        var command = BuildCommand(accountId, MT5CommandStatus.Delivered);
+        context.MT5Commands.Add(command);
+        await context.SaveChangesAsync();
+        var acknowledgement = FilledAcknowledgement(accountId);
+        acknowledgement.Status = "UNKNOWN";
+        acknowledgement.ErrorMessage = "HTTP response lost before broker result was confirmed.";
+
+        await BuildService(context).AcknowledgeCommandAsync(command.Id, accountId, acknowledgement);
+
+        Assert.Equal(TradeExecutionStatus.Unknown, (await context.TradeExecutions.SingleAsync()).ExecutionStatus);
+        Assert.Equal(TradeOrderStatus.Unknown, command.TradeOrder!.Status);
+        Assert.Equal(MT5CommandStatus.Acknowledged, command.Status);
+    }
+
+    [Fact]
+    public async Task ExpireStaleCommandsAsync_MarksExpiredCommandAndOrder()
+    {
+        await using var context = CreateContext();
+        var accountId = Guid.NewGuid();
+        var command = BuildCommand(accountId);
+        command.ExpiresAt = DateTime.UtcNow.AddSeconds(-1);
+        context.MT5Commands.Add(command);
+        await context.SaveChangesAsync();
+
+        await BuildService(context).ExpireStaleCommandsAsync();
+
+        Assert.Equal(MT5CommandStatus.Expired, command.Status);
+        Assert.Equal(TradeOrderStatus.Rejected, command.TradeOrder!.Status);
+    }
 }

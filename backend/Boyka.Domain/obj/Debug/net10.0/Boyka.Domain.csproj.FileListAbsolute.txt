@@ -14,3 +14,12 @@ c:\Users\OEM\Documents\BoykaAI\backend\Boyka.Domain\obj\Debug\net10.0\Boyka.Doma
 C:\Users\OEM\Documents\BoykaAI\backend\.snapshot-verification\Debug\net10.0\Boyka.Domain.deps.json
 C:\Users\OEM\Documents\BoykaAI\backend\.snapshot-verification\Debug\net10.0\Boyka.Domain.dll
 C:\Users\OEM\Documents\BoykaAI\backend\.snapshot-verification\Debug\net10.0\Boyka.Domain.pdb
+C:\Users\OEM\Documents\BoykaAI\.verify-build\Boyka.Domain.deps.json
+C:\Users\OEM\Documents\BoykaAI\.verify-build\Boyka.Domain.dll
+C:\Users\OEM\Documents\BoykaAI\.verify-build\Boyka.Domain.pdb
+C:\Users\OEM\Documents\BoykaAI\.verify-build-final\Boyka.Domain.deps.json
+C:\Users\OEM\Documents\BoykaAI\.verify-build-final\Boyka.Domain.dll
+C:\Users\OEM\Documents\BoykaAI\.verify-build-final\Boyka.Domain.pdb
+C:\Users\OEM\Documents\BoykaAI\.verify-build-cors\Boyka.Domain.deps.json
+C:\Users\OEM\Documents\BoykaAI\.verify-build-cors\Boyka.Domain.dll
+C:\Users\OEM\Documents\BoykaAI\.verify-build-cors\Boyka.Domain.pdb

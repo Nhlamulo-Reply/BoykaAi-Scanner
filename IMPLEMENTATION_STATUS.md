@@ -1,6 +1,6 @@
 # Boyka AI — Implementation Status
 
-**Last updated:** 18 November 2026  
+**Last updated:** 19 November 2026
 **Scope:** Current repository implementation, not future design intent.
 
 ## 1. Summary
@@ -162,7 +162,7 @@ verification steps.
 | Check | Result |
 | --- | --- |
 | .NET solution build | Succeeds with 0 errors in an isolated output directory, so the running local API is not interrupted. |
-| Backend unit tests | 20 passed, 0 failed. |
+| Backend unit tests | 23 passed, 0 failed. |
 | EA compile | MetaEditor compile: 0 errors, 0 warnings. |
 
 The solution currently emits dependency-vulnerability warnings for existing
@@ -197,3 +197,14 @@ packages. These warnings were not changed as part of the MT5 implementation.
 The implemented system is suitable for local development and controlled
 demo-account integration testing. It is not ready for live trading or exposure
 as a public production API.
+
+## 9. Local browser CORS
+
+The API now registers an explicit CORS policy for configured browser origins.
+The development allowlist includes `https://localhost:7161` and
+`http://localhost:5047`. Preflight `OPTIONS` requests are handled before EA API-key
+authentication, and disallowed origins receive no CORS allowance.
+
+Browser fetches must use an exact `http://` or `https://` URL and the browser
+must trust the local development certificate. A missing scheme or certificate
+trust failure is separate from CORS and may still produce `Failed to fetch`.

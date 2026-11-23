@@ -17,6 +17,12 @@ public class EaApiKeyMiddleware : IMiddleware
     {
         var path = context.Request.Path.Value ?? string.Empty;
 
+        if (context.Request.Method.Equals("OPTIONS", StringComparison.OrdinalIgnoreCase))
+        {
+            await next(context);
+            return;
+        }
+
         // Only intercept /api/mt5/ routes
         if (!path.StartsWith("/api/mt5/", StringComparison.OrdinalIgnoreCase))
         {

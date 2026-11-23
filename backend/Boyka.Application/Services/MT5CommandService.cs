@@ -145,7 +145,7 @@ public class MT5CommandService : IMT5CommandService
             "PARTIAL"  => (TradeExecutionStatus.PartiallyFilled, TradeOrderStatus.Executed),
             "REJECTED" => (TradeExecutionStatus.Rejected,        TradeOrderStatus.Rejected),
             "FAILED"   => (TradeExecutionStatus.Failed,          TradeOrderStatus.Rejected),
-            "UNKNOWN"  => (TradeExecutionStatus.Unknown,         TradeOrderStatus.Rejected),
+            "UNKNOWN"  => (TradeExecutionStatus.Unknown,         TradeOrderStatus.Unknown),
             _          => ((TradeExecutionStatus?)null,           (TradeOrderStatus?)null)
         };
 

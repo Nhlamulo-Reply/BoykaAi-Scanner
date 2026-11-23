@@ -1,0 +1,458 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Boyka.Mobile.Views.TradePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Boyka.Mobile.Controls"
+    xmlns:trades="clr-namespace:Boyka.Mobile.Models.Trades"
+    Title="Trade">
+
+    <Grid Padding="22,26,22,12" RowDefinitions="Auto,*" RowSpacing="14">
+        <VerticalStackLayout Grid.Row="0" Spacing="5">
+            <Label Text="ASSISTED TRADING" Style="{StaticResource Eyebrow}" />
+            <Label Text="{Binding PageTitle}" Style="{StaticResource PageTitle}" />
+            <Label Text="{Binding PageSubtitle}" Style="{StaticResource SupportingText}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding HasReviewSignal}">
+                <Button
+                    Text="Trade centre"
+                    Style="{StaticResource SecondaryButton}"
+                    IsVisible="{Binding IsShowingReview}"
+                    Clicked="OnShowTradeCentreClicked" />
+                <Button
+                    Grid.Column="1"
+                    Text="Review selected signal"
+                    Style="{StaticResource SecondaryButton}"
+                    IsVisible="{Binding IsShowingTradeCentre}"
+                    Clicked="OnBackToReviewClicked" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <Grid Grid.Row="1">
+            <ScrollView IsVisible="{Binding IsShowingReview}">
+                <VerticalStackLayout Spacing="16" Padding="0,0,0,20">
+                    <Border
+                        Style="{StaticResource CardPanel}"
+                        IsVisible="{Binding HasNoReviewSignal}">
+                        <VerticalStackLayout Spacing="11">
+                            <Label Text="No signal selected" Style="{StaticResource SectionTitle}" />
+                            <Label
+                                Text="Open a signal and choose Review trade to start an approval."
+                                Style="{StaticResource SupportingText}" />
+                            <Label
+                                Text="{Binding DecisionMessage}"
+                                Style="{StaticResource SupportingText}"
+                                IsVisible="{Binding HasDecisionMessage}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <VerticalStackLayout Spacing="16" IsVisible="{Binding HasReviewSignal}">
+                        <Border Style="{StaticResource CardPanel}">
+                            <VerticalStackLayout Spacing="13">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <VerticalStackLayout Spacing="4">
+                                        <Label Text="SIGNAL" Style="{StaticResource Eyebrow}" />
+                                        <Label Text="{Binding ReviewSignal.Symbol}" Style="{StaticResource PageTitle}" FontSize="24" />
+                                    </VerticalStackLayout>
+                                    <controls:StatusBadge
+                                        Grid.Column="1"
+                                        Text="{Binding ReviewSignal.DirectionLabel}"
+                                        AccentColor="{Binding DirectionColor}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+                                <Label
+                                    Text="{Binding ReviewSignal.StatusLabel, StringFormat='Signal status: {0}'}"
+                                    Style="{StaticResource SupportingText}" />
+                                <Label
+                                    Text="Review the signal age and current market price; values may change before execution."
+                                    Style="{StaticResource SupportingText}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}">
+                            <VerticalStackLayout Spacing="11">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="4">
+                                        <Label Text="SELECTED ACCOUNT" Style="{StaticResource Eyebrow}" />
+                                        <Label Text="{Binding AccountNameText}" Style="{StaticResource SectionTitle}" />
+                                    </VerticalStackLayout>
+                                    <controls:StatusBadge
+                                        Grid.Column="1"
+                                        Text="{Binding AccountModeText}"
+                                        AccentColor="{Binding AccountModeColor}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+                                <Label Text="{Binding AccountDetailsText}" Style="{StaticResource SupportingText}" />
+                                <Label
+                                    Text="Live account trading is unavailable in the mobile app."
+                                    TextColor="{StaticResource Danger}"
+                                    FontSize="12"
+                                    IsVisible="{Binding IsLiveAccount}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Style="{StaticResource CardPanel}">
+                            <VerticalStackLayout Spacing="12">
+                                <Label Text="Order parameters" Style="{StaticResource SectionTitle}" />
+                                <Label Text="Volume (lots)" Style="{StaticResource Eyebrow}" />
+                                <Entry
+                                    Text="{Binding VolumeText, Mode=TwoWay}"
+                                    Placeholder="Enter volume"
+                                    Keyboard="Numeric"
+                                    IsEnabled="{Binding CanEditOrder}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    PlaceholderColor="{StaticResource TextSecondary}"
+                                    BackgroundColor="{StaticResource BgElevated}"
+                                    SemanticProperties.Description="Order volume in lots" />
+
+                                <Label Text="Entry price" Style="{StaticResource Eyebrow}" />
+                                <Entry
+                                    Text="{Binding EntryPriceInput, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    IsEnabled="{Binding CanEditOrder}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    BackgroundColor="{StaticResource BgElevated}"
+                                    SemanticProperties.Description="Order entry price" />
+
+                                <Label Text="Stop loss" Style="{StaticResource Eyebrow}" />
+                                <Entry
+                                    Text="{Binding StopLossInput, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    IsEnabled="{Binding CanEditOrder}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    BackgroundColor="{StaticResource BgElevated}"
+                                    SemanticProperties.Description="Order stop-loss price" />
+
+                                <Label Text="Take profit" Style="{StaticResource Eyebrow}" />
+                                <Entry
+                                    Text="{Binding TakeProfitInput, Mode=TwoWay}"
+                                    Keyboard="Numeric"
+                                    IsEnabled="{Binding CanEditOrder}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    BackgroundColor="{StaticResource BgElevated}"
+                                    SemanticProperties.Description="Order take-profit price" />
+
+                                <Label Text="{Binding RiskLimitsText}" Style="{StaticResource SupportingText}" />
+                                <Label Text="{Binding CommandExpiryText}" Style="{StaticResource SupportingText}" />
+                                <Label
+                                    Text="Risk/reward is not calculated because contract and tick-value data are not available."
+                                    Style="{StaticResource SupportingText}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border
+                            IsVisible="{Binding HasError}"
+                            Padding="14"
+                            BackgroundColor="{StaticResource BgElevated}"
+                            Stroke="{StaticResource Danger}"
+                            StrokeShape="RoundRectangle 16">
+                            <Label Text="{Binding ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="13" />
+                        </Border>
+
+                        <Border
+                            IsVisible="{Binding HasSubmissionMessage}"
+                            Padding="14"
+                            BackgroundColor="{StaticResource BgElevated}"
+                            Stroke="{StaticResource BorderSubtle}"
+                            StrokeShape="RoundRectangle 16">
+                            <Label Text="{Binding SubmissionMessage}" Style="{StaticResource SupportingText}" />
+                        </Border>
+
+                        <Border
+                            IsVisible="{Binding HasUncertainOutcome}"
+                            Padding="14"
+                            BackgroundColor="{StaticResource BgElevated}"
+                            Stroke="{StaticResource Danger}"
+                            StrokeShape="RoundRectangle 16">
+                            <VerticalStackLayout Spacing="10">
+                                <Label
+                                    Text="Do not submit again until you check trade history."
+                                    TextColor="{StaticResource Danger}"
+                                    FontFamily="OpenSansSemibold" />
+                                <Button
+                                    Text="I verified no order exists"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Clicked="OnUncertainOutcomeCheckedClicked" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border
+                            IsVisible="{Binding HasQueuedOrder}"
+                            Style="{StaticResource CardPanel}">
+                            <VerticalStackLayout Spacing="10">
+                                <Label Text="Order status" Style="{StaticResource SectionTitle}" />
+                                <Label
+                                    Text="{Binding OrderStatusMessage}"
+                                    TextColor="{Binding OrderStatusColor}"
+                                    FontFamily="OpenSansSemibold" />
+                                <Label
+                                    Text="{Binding ExecutionDetailsText}"
+                                    Style="{StaticResource SupportingText}"
+                                    IsVisible="{Binding HasLatestExecution}" />
+                                <Button
+                                    Text="{Binding RefreshStatusButtonText}"
+                                    Style="{StaticResource SecondaryButton}"
+                                    Clicked="OnRefreshOrderStatusClicked"
+                                    IsEnabled="{Binding CanRefreshOrderStatus}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <ActivityIndicator
+                            IsRunning="{Binding IsBusy}"
+                            IsVisible="{Binding IsBusy}"
+                            Color="{StaticResource AccentPrimary}"
+                            HorizontalOptions="Center" />
+
+                        <Button
+                            Text="{Binding SubmitButtonText}"
+                            Style="{StaticResource PrimaryButton}"
+                            Clicked="OnApproveClicked"
+                            IsEnabled="{Binding CanApprove}"
+                            SemanticProperties.Hint="Requires confirmation before queueing this order for MT5" />
+
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Button
+                                Text="Reject locally"
+                                Style="{StaticResource DangerButton}"
+                                Clicked="OnRejectClicked"
+                                IsEnabled="{Binding CanReject}" />
+                            <Button
+                                Grid.Column="1"
+                                Text="{Binding ExitReviewButtonText}"
+                                Style="{StaticResource SecondaryButton}"
+                                Clicked="OnCancelReviewClicked" />
+                        </Grid>
+
+                        <Label
+                            Text="A 202 response means queued, not delivered or filled. Filled appears only after EA execution acknowledgement."
+                            Style="{StaticResource SupportingText}"
+                            HorizontalTextAlignment="Center" />
+                        <Label
+                            Text="While waiting for an EA result, this tab refreshes status every 30 seconds. Updates stop when you leave the Trade tab."
+                            Style="{StaticResource SupportingText}"
+                            HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <Grid IsVisible="{Binding IsShowingTradeCentre}" RowDefinitions="Auto,*" RowSpacing="10">
+                <VerticalStackLayout Grid.Row="0" Spacing="10">
+                    <Border Style="{StaticResource CardPanel}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="SELECTED ACCOUNT" Style="{StaticResource Eyebrow}" />
+                                <Label Text="{Binding AccountNameText}" Style="{StaticResource SectionTitle}" />
+                                <Label Text="{Binding AccountDetailsText}" Style="{StaticResource SupportingText}" />
+                            </VerticalStackLayout>
+                            <controls:StatusBadge
+                                Grid.Column="1"
+                                Text="{Binding AccountModeText}"
+                                AccentColor="{Binding AccountModeColor}"
+                                VerticalOptions="Center" />
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Button
+                            Text="Pending"
+                            Style="{StaticResource SecondaryButton}"
+                            Clicked="OnPendingTradesClicked"
+                            IsEnabled="{Binding TradeCentre.IsPendingTab}" />
+                        <Button
+                            Grid.Column="1"
+                            Text="Open"
+                            Style="{StaticResource SecondaryButton}"
+                            Clicked="OnOpenTradesClicked"
+                            IsEnabled="{Binding TradeCentre.IsOpenTab}" />
+                        <Button
+                            Grid.Column="2"
+                            Text="History"
+                            Style="{StaticResource SecondaryButton}"
+                            Clicked="OnHistoryTradesClicked"
+                            IsEnabled="{Binding TradeCentre.IsHistoryTab}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Label
+                            Text="{Binding TradeCentre.LastUpdatedText}"
+                            Style="{StaticResource SupportingText}"
+                            VerticalTextAlignment="Center" />
+                        <Button
+                            Grid.Column="1"
+                            Text="{Binding TradeCentre.RefreshButtonText}"
+                            Style="{StaticResource SecondaryButton}"
+                            Clicked="OnRefreshTradesClicked"
+                            IsEnabled="{Binding TradeCentre.CanRefresh}" />
+                    </Grid>
+                    <Label
+                        Text="Order updates refresh every 30 seconds while the Trade tab is open; this is not a background push service."
+                        Style="{StaticResource SupportingText}" />
+
+                    <Border
+                        IsVisible="{Binding TradeCentre.HasError}"
+                        Padding="12"
+                        BackgroundColor="{StaticResource BgElevated}"
+                        Stroke="{StaticResource Danger}"
+                        StrokeShape="RoundRectangle 16">
+                        <Label Text="{Binding TradeCentre.ErrorMessage}" TextColor="{StaticResource Danger}" FontSize="13" />
+                    </Border>
+                    <ActivityIndicator
+                        IsRunning="{Binding TradeCentre.IsLoading}"
+                        IsVisible="{Binding TradeCentre.IsLoading}"
+                        Color="{StaticResource AccentPrimary}"
+                        HorizontalOptions="Center" />
+                </VerticalStackLayout>
+
+                <Grid Grid.Row="1">
+                    <Border
+                        IsVisible="{Binding TradeCentre.ShowOpenPositionsUnavailable}"
+                        Style="{StaticResource CardPanel}"
+                        VerticalOptions="Start">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Text="Open positions are unavailable" Style="{StaticResource SectionTitle}" />
+                            <Label
+                                Text="The backend does not persist live position snapshots. Executed orders are not treated as currently open positions."
+                                Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border
+                        IsVisible="{Binding TradeCentre.ShowEmptyState}"
+                        Style="{StaticResource CardPanel}"
+                        VerticalOptions="Start">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="No orders in this view" Style="{StaticResource SectionTitle}" />
+                            <Label
+                                Text="Orders shown here come from the selected account's backend trade history."
+                                Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <CollectionView
+                        ItemsSource="{Binding TradeCentre.VisibleOrders}"
+                        IsVisible="{Binding TradeCentre.ShowOrderList}"
+                        SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="trades:TradeOrderDto">
+                                <Border Style="{StaticResource CardPanel}" Margin="0,0,0,10">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnTradeOrderTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <VerticalStackLayout Spacing="5">
+                                            <Label
+                                                Text="{Binding Symbol}"
+                                                Style="{StaticResource SectionTitle}" />
+                                            <Label
+                                                Text="{Binding ListSummaryText}"
+                                                Style="{StaticResource SupportingText}" />
+                                            <Label
+                                                Text="{Binding ListStatusText}"
+                                                Style="{StaticResource SupportingText}" />
+                                            <Label
+                                                Text="{Binding CreatedAtText}"
+                                                Style="{StaticResource Eyebrow}" />
+                                        </VerticalStackLayout>
+                                        <Label
+                                            Grid.Column="1"
+                                            Text="›"
+                                            TextColor="{StaticResource AccentSecondary}"
+                                            FontSize="24"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <ScrollView IsVisible="{Binding TradeCentre.HasSelectedOrder}">
+                        <VerticalStackLayout Spacing="12" Padding="0,0,0,16">
+                            <Button
+                                Text="Back to order list"
+                                Style="{StaticResource SecondaryButton}"
+                                Clicked="OnBackToTradeListClicked"
+                                HorizontalOptions="Start" />
+                            <Border Style="{StaticResource CardPanel}">
+                                <VerticalStackLayout Spacing="10">
+                                    <Label Text="ORDER DETAILS" Style="{StaticResource Eyebrow}" />
+                                    <Label
+                                        Text="{Binding TradeCentre.OrderDetailTitle}"
+                                        Style="{StaticResource PageTitle}"
+                                        FontSize="24" />
+                                    <Label
+                                        Text="{Binding TradeCentre.OrderDetailSummary}"
+                                        Style="{StaticResource SupportingText}" />
+                                    <Label
+                                        Text="{Binding TradeCentre.OrderDetailStatusText}"
+                                        TextColor="{StaticResource AccentSecondary}"
+                                        FontFamily="OpenSansSemibold" />
+                                    <Label
+                                        Text="{Binding TradeCentre.OrderPricesText}"
+                                        Style="{StaticResource SupportingText}" />
+                                    <Label
+                                        Text="{Binding TradeCentre.OrderCreatedAtText}"
+                                        Style="{StaticResource SupportingText}" />
+                                    <Label
+                                        Text="{Binding TradeCentre.ExecutionDetailsText}"
+                                        Style="{StaticResource SupportingText}"
+                                        IsVisible="{Binding TradeCentre.HasExecutions}" />
+                                    <Label
+                                        Text="{Binding TradeCentre.DetailErrorMessage}"
+                                        TextColor="{StaticResource Danger}"
+                                        FontSize="13"
+                                        IsVisible="{Binding TradeCentre.HasDetailError}" />
+                                    <ActivityIndicator
+                                        IsRunning="{Binding TradeCentre.IsLoadingDetail}"
+                                        IsVisible="{Binding TradeCentre.IsLoadingDetail}"
+                                        Color="{StaticResource AccentPrimary}" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Border Style="{StaticResource CardPanel}">
+                                <VerticalStackLayout Spacing="10">
+                                    <Label Text="EXECUTION TIMELINE" Style="{StaticResource SectionTitle}" />
+                                    <VerticalStackLayout
+                                        BindableLayout.ItemsSource="{Binding TradeCentre.Timeline}"
+                                        Spacing="10">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="trades:TradeTimelineStep">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                    <BoxView
+                                                        WidthRequest="3"
+                                                        Color="{Binding StatusColor}"
+                                                        VerticalOptions="Fill" />
+                                                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                            <Label
+                                                                Text="{Binding Title}"
+                                                                FontFamily="OpenSansSemibold" />
+                                                            <Label
+                                                                Grid.Column="1"
+                                                                Text="{Binding StatusText}"
+                                                                TextColor="{Binding StatusColor}"
+                                                                FontSize="10"
+                                                                VerticalTextAlignment="Center" />
+                                                        </Grid>
+                                                        <Label
+                                                            Text="{Binding Detail}"
+                                                            Style="{StaticResource SupportingText}" />
+                                                        <Label
+                                                            Text="{Binding TimeText}"
+                                                            Style="{StaticResource Eyebrow}"
+                                                            IsVisible="{Binding IsConfirmed}" />
+                                                    </VerticalStackLayout>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                    <Label
+                                        Text="The API does not expose a distinct expiry status or expiry timestamp."
+                                        Style="{StaticResource SupportingText}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+                    </ScrollView>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</ContentPage>

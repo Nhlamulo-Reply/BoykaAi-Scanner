@@ -8,5 +8,6 @@ public enum TradeOrderStatus
     Executed = 4,
     Cancelled = 5,
     Queued = 6,
-    SentToMT5 = 7
+    SentToMT5 = 7,
+    Unknown = 8
 }

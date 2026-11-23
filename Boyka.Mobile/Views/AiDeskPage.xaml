@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Boyka.Mobile.Views.AiDeskPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="AI Desk">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="22,26,22,32" Spacing="22">
+            <VerticalStackLayout Spacing="5">
+                <Label Text="BOYKA INTELLIGENCE" Style="{StaticResource Eyebrow}" />
+                <Label Text="AI Desk" Style="{StaticResource PageTitle}" />
+                <Label
+                    Text="A future workspace for signal context and risk insights."
+                    Style="{StaticResource SupportingText}" />
+            </VerticalStackLayout>
+
+            <Border
+                Padding="20"
+                BackgroundColor="{StaticResource BgSecondary}"
+                Stroke="{StaticResource AccentSecondary}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="9">
+                    <Label Text="COMING SOON" Style="{StaticResource Eyebrow}" />
+                    <Label Text="No AI service is connected" Style="{StaticResource SectionTitle}" />
+                    <Label
+                        Text="This screen won’t invent analysis. It will become available when a real AI API is ready."
+                        Style="{StaticResource SupportingText}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout Spacing="12">
+                <Label Text="Planned capabilities" Style="{StaticResource SectionTitle}" />
+                <Border Style="{StaticResource CardPanel}" Padding="15">
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="Explain a signal" FontFamily="OpenSansSemibold" />
+                        <Label Text="Summarise the data and reasoning available for a setup." Style="{StaticResource SupportingText}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource CardPanel}" Padding="15">
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="Review risk" FontFamily="OpenSansSemibold" />
+                        <Label Text="Help inspect trade parameters before approval." Style="{StaticResource SupportingText}" />
+                    </VerticalStackLayout>
+                </Border>
+                <Label
+                    Text="AI analysis will never place an order without explicit user approval."
+                    Style="{StaticResource SupportingText}" />
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,92 @@
+# .NET and build outputs
+**/[Bb]in/
+**/[Oo]bj/
+[Aa]rtifacts/
+**/[Dd]ebug/
+**/[Rr]elease/
+
+# Visual Studio
+.vs/
+*.suo
+*.sln.docstates
+
+# Visual Studio Code
+.vscode/
+
+# JetBrains Rider
+.idea/
+
+# User-specific files
+*.user
+*.csproj.user
+*.pubxml.user
+*.rsuser
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+
+# Test and coverage output
+TestResults/
+[Cc]overage/
+*.trx
+*.coverage
+*.coveragexml
+
+# Logs
+*.log
+logs/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+secrets.json
+secrets.*.json
+appsettings.Development.json
+appsettings.Local.json
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+
+# MAUI/Android generated files
+**/generated/
+**/Generated/
+*.apk
+*.aab
+*.keystore
+
+# MetaTrader generated artifacts
+ea/*.ex5
+ea/*.ex4
+ea/*.compile.log
+
+# Databases and local data
+*.mdf
+*.ldf
+*.db
+*.sqlite
+*.sqlite3
+
+# Temporary verification/build folders
+.verify-build/
+.verify-build-cors/
+.verify-build-final/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

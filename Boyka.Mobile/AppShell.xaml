@@ -4,11 +4,61 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:Boyka.Mobile"
-    Title="Boyka.Mobile">
+    Title="Boyka AI"
+    FlyoutBehavior="Disabled"
+    Shell.BackgroundColor="{StaticResource BgPrimary}"
+    Shell.ForegroundColor="{StaticResource TextPrimary}"
+    Shell.TitleColor="{StaticResource TextPrimary}"
+    Shell.TabBarBackgroundColor="{StaticResource BgSecondary}"
+    Shell.TabBarForegroundColor="{StaticResource AccentPrimary}"
+    Shell.TabBarUnselectedColor="{StaticResource TextSecondary}"
+    Shell.NavBarIsVisible="False">
 
-    <ShellContent
-        Title="Home"
-        ContentTemplate="{DataTemplate local:MainPage}"
-        Route="MainPage" />
-
+    <TabBar>
+        <Tab Title="Home" Route="home">
+            <Tab.Icon>
+                <FileImageSource File="tab_home.svg" />
+            </Tab.Icon>
+            <ShellContent
+                x:Name="HomeShellContent"
+                Title="Home"
+                Route="home-content" />
+        </Tab>
+        <Tab Title="Signals" Route="signals">
+            <Tab.Icon>
+                <FileImageSource File="tab_signals.svg" />
+            </Tab.Icon>
+            <ShellContent
+                x:Name="SignalsShellContent"
+                Title="Signals"
+                Route="signals-content" />
+        </Tab>
+        <Tab Title="Trade" Route="trade">
+            <Tab.Icon>
+                <FileImageSource File="tab_trade.svg" />
+            </Tab.Icon>
+            <ShellContent
+                x:Name="TradeShellContent"
+                Title="Trade"
+                Route="trade-content" />
+        </Tab>
+        <Tab Title="AI Desk" Route="ai-desk">
+            <Tab.Icon>
+                <FileImageSource File="tab_ai.svg" />
+            </Tab.Icon>
+            <ShellContent
+                x:Name="AiDeskShellContent"
+                Title="AI Desk"
+                Route="ai-desk-content" />
+        </Tab>
+        <Tab Title="Profile" Route="profile">
+            <Tab.Icon>
+                <FileImageSource File="tab_profile.svg" />
+            </Tab.Icon>
+            <ShellContent
+                x:Name="ProfileShellContent"
+                Title="Profile"
+                Route="profile-content" />
+        </Tab>
+    </TabBar>
 </Shell>

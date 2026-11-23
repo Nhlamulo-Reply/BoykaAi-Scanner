@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Boyka.Mobile.Views.ProfilePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Boyka.Mobile.Controls"
+    Title="Profile">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="22,26,22,32" Spacing="22">
+            <VerticalStackLayout Spacing="5">
+                <Label Text="PREFERENCES &amp; CONNECTION" Style="{StaticResource Eyebrow}" />
+                <Label Text="Profile" Style="{StaticResource PageTitle}" />
+                <Label
+                    Text="Manage the app connection and see what is ready to configure."
+                    Style="{StaticResource SupportingText}" />
+            </VerticalStackLayout>
+
+            <Border Style="{StaticResource CardPanel}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Boyka API connection" Style="{StaticResource SectionTitle}" />
+                    <Label Text="API base URL" Style="{StaticResource Eyebrow}" />
+                    <Entry
+                        Text="{Binding BaseUrl, Mode=TwoWay}"
+                        Placeholder="http://localhost:5047"
+                        Keyboard="Url"
+                        ClearButtonVisibility="WhileEditing"
+                        TextColor="{StaticResource TextPrimary}"
+                        PlaceholderColor="{StaticResource TextSecondary}"
+                        BackgroundColor="{StaticResource BgElevated}"
+                        SemanticProperties.Description="Boyka API base URL" />
+                    <Label
+                        Text="HTTPS profile: use https://localhost:7161. On Android emulator, run adb reverse tcp:7161 tcp:7161 and install the ASP.NET development certificate as a CA in Android Settings (requires a device screen lock). This debug app trusts user certificates for localhost only. HTTP profile: use http://localhost:5047. Enter only the base URL, not /swagger."
+                        Style="{StaticResource SupportingText}" />
+                    <Button
+                        Text="Save &amp; test API"
+                        Style="{StaticResource PrimaryButton}"
+                        Clicked="OnTestConnectionClicked"
+                        IsEnabled="{Binding CanTestConnection}" />
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <ActivityIndicator
+                            IsRunning="{Binding IsBusy}"
+                            IsVisible="{Binding IsBusy}"
+                            Color="{StaticResource AccentPrimary}"
+                            VerticalOptions="Center" />
+                        <controls:StatusBadge
+                            Grid.Column="1"
+                            Text="{Binding ConnectionStatus}"
+                            AccentColor="{Binding ConnectionStatusColor}"
+                            HorizontalOptions="Start" />
+                    </Grid>
+                    <Label
+                        Text="{Binding ConnectionMessage}"
+                        Style="{StaticResource SupportingText}" />
+                    <Label
+                        Text="{Binding ErrorMessage}"
+                        TextColor="{StaticResource Danger}"
+                        FontSize="13"
+                        IsVisible="{Binding HasError}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource CardPanel}">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="Setup checklist" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="Boyka API" FontFamily="OpenSansSemibold" />
+                            <Label Text="See the connection test above." Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <controls:StatusBadge
+                            Grid.Column="1"
+                            Text="{Binding ConnectionStatus}"
+                            AccentColor="{Binding ConnectionStatusColor}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                    <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="Trading account" FontFamily="OpenSansSemibold" />
+                            <Label
+                                Text="{Binding SelectedAccountDescription}"
+                                Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <controls:StatusBadge
+                            Grid.Column="1"
+                            Text="{Binding SelectedAccountStatusText}"
+                            AccentColor="{Binding SelectedAccountStatusColor}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                    <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="MT5 Expert Advisor" FontFamily="OpenSansSemibold" />
+                            <Label Text="The backend does not expose a mobile-readable EA registration or heartbeat status endpoint." Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <controls:StatusBadge
+                            Grid.Column="1"
+                            Text="UNKNOWN"
+                            AccentColor="{StaticResource AccentSecondary}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource CardPanel}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="In-app notifications" Style="{StaticResource SectionTitle}" />
+                            <Label
+                                Text="Notifications are checked on demand from the API. Push alerts are not available."
+                                Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <Label
+                            Grid.Column="1"
+                            Text="{Binding UnreadNotificationText}"
+                            TextColor="{StaticResource AccentPrimary}"
+                            FontFamily="OpenSansSemibold"
+                            VerticalTextAlignment="Center" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <Label
+                            Text="{Binding NotificationStatusMessage}"
+                            Style="{StaticResource SupportingText}"
+                            VerticalTextAlignment="Center" />
+                        <Button
+                            Grid.Column="1"
+                            Text="{Binding CheckNotificationsButtonText}"
+                            Style="{StaticResource SecondaryButton}"
+                            Clicked="OnCheckNotificationsClicked"
+                            IsEnabled="{Binding CanCheckNotifications}" />
+                    </Grid>
+                    <Label
+                        Text="{Binding NotificationErrorMessage}"
+                        TextColor="{StaticResource Danger}"
+                        FontSize="13"
+                        IsVisible="{Binding HasNotificationError}" />
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label
+                            Text="Notification history is stored on this device."
+                            Style="{StaticResource SupportingText}"
+                            VerticalTextAlignment="Center" />
+                        <Button
+                            Grid.Column="1"
+                            Text="Mark all read"
+                            Style="{StaticResource SecondaryButton}"
+                            Clicked="OnMarkAllNotificationsReadClicked"
+                            IsEnabled="{Binding HasUnreadNotifications}" />
+                    </Grid>
+
+                    <Label
+                        Text="No notifications yet. Choose Check for updates to establish a baseline and look for changes."
+                        Style="{StaticResource SupportingText}"
+                        IsVisible="{Binding HasNoNotifications}" />
+
+                    <VerticalStackLayout
+                        BindableLayout.ItemsSource="{Binding Notifications}"
+                        Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Padding="13"
+                                    BackgroundColor="{StaticResource BgElevated}"
+                                    Stroke="{StaticResource BorderSubtle}"
+                                    StrokeShape="RoundRectangle 16">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnNotificationTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                        <VerticalStackLayout Spacing="4">
+                                            <Label
+                                                Text="{Binding Title}"
+                                                FontFamily="OpenSansSemibold" />
+                                            <Label
+                                                Text="{Binding Message}"
+                                                Style="{StaticResource SupportingText}" />
+                                            <Label
+                                                Text="{Binding CreatedAt, StringFormat='{0:MMM d, HH:mm}'}"
+                                                Style="{StaticResource Eyebrow}" />
+                                        </VerticalStackLayout>
+                                        <Label
+                                            Grid.Column="1"
+                                            Text="{Binding ReadStateText}"
+                                            TextColor="{Binding ReadStateColor}"
+                                            FontSize="10"
+                                            FontFamily="OpenSansSemibold"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label
+                        Text="Tap a signal or trade notification to open its section."
+                        Style="{StaticResource SupportingText}"
+                        IsVisible="{Binding HasNotifications}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource CardPanel}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Preferences" Style="{StaticResource SectionTitle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="New signal notifications" FontFamily="OpenSansSemibold" />
+                            <Label Text="Show newly detected signals in the in-app inbox." Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <Switch
+                            Grid.Column="1"
+                            IsToggled="{Binding NotifyNewSignals, Mode=TwoWay}"
+                            OnColor="{StaticResource AccentPrimary}"
+                            SemanticProperties.Description="Enable new signal notifications" />
+                    </Grid>
+                    <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="3">
+                            <Label Text="Trade status notifications" FontFamily="OpenSansSemibold" />
+                            <Label Text="Show queue, delivery, and backend-reported execution changes." Style="{StaticResource SupportingText}" />
+                        </VerticalStackLayout>
+                        <Switch
+                            Grid.Column="1"
+                            IsToggled="{Binding NotifyTradeUpdates, Mode=TwoWay}"
+                            OnColor="{StaticResource AccentPrimary}"
+                            SemanticProperties.Description="Enable trade status notifications" />
+                    </Grid>
+                    <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" />
+                    <Label Text="Preferred symbols" Style="{StaticResource Eyebrow}" />
+                    <Entry
+                        Text="{Binding PreferredSymbols, Mode=TwoWay}"
+                        Placeholder="e.g. EURUSD, XAUUSD"
+                        TextColor="{StaticResource TextPrimary}"
+                        PlaceholderColor="{StaticResource TextSecondary}"
+                        BackgroundColor="{StaticResource BgElevated}"
+                        SemanticProperties.Description="Comma-separated preferred symbols for signal notifications" />
+                    <Label
+                        Text="When set, only matching symbols create signal notifications. Leave blank for all symbols."
+                        Style="{StaticResource SupportingText}" />
+                    <Label Text="Preferred timeframes" Style="{StaticResource Eyebrow}" />
+                    <Entry
+                        Text="{Binding PreferredTimeframes, Mode=TwoWay}"
+                        Placeholder="e.g. M15, H1"
+                        TextColor="{StaticResource TextPrimary}"
+                        PlaceholderColor="{StaticResource TextSecondary}"
+                        BackgroundColor="{StaticResource BgElevated}"
+                        SemanticProperties.Description="Comma-separated preferred timeframes" />
+                    <Label
+                        Text="Saved locally for future use. The current signal API does not include timeframe data, so this preference is not applied."
+                        Style="{StaticResource SupportingText}" />
+                    <Label
+                        Text="{Binding ThemeStatusText}"
+                        Style="{StaticResource SupportingText}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource CardPanel}">
+                <VerticalStackLayout Spacing="9">
+                    <Label Text="Security" Style="{StaticResource SectionTitle}" />
+                    <Label
+                        Text="This backend has no mobile sign-in or sign-out endpoint, so no user session is created or stored. The API URL and preferences are non-secret device settings. Never put the EA API key in the app; it belongs in MT5."
+                        Style="{StaticResource SupportingText}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label
+                Text="{Binding AppVersionText}"
+                TextColor="{StaticResource TextSecondary}"
+                FontSize="12"
+                HorizontalTextAlignment="Center" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

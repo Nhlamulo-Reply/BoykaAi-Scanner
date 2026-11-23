@@ -2,22 +2,31 @@
 
 public partial class MainPage : ContentPage
 {
-	int count = 0;
+	private readonly ViewModels.Home.HomeViewModel _viewModel;
 
-	public MainPage()
+	public MainPage(ViewModels.Home.HomeViewModel viewModel)
 	{
 		InitializeComponent();
+		_viewModel = viewModel;
+		BindingContext = viewModel;
 	}
 
-	private void OnCounterClicked(object? sender, EventArgs e)
+	protected override async void OnAppearing()
 	{
-		count++;
+		base.OnAppearing();
+		await _viewModel.LoadAsync();
+	}
 
-		if (count == 1)
-			CounterBtn.Text = $"Clicked {count} time";
-		else
-			CounterBtn.Text = $"Clicked {count} times";
+	private async void OnRefreshClicked(object? sender, EventArgs e)
+	{
+		await _viewModel.LoadAsync();
+	}
 
-		SemanticScreenReader.Announce(CounterBtn.Text);
+	private async void OnAccountSelectionChanged(object? sender, EventArgs e)
+	{
+		if (_viewModel.IsLoading)
+			return;
+
+		await _viewModel.SelectAccountAsync(AccountPicker.SelectedItem as Models.Accounts.TradingAccountDto);
 	}
 }

@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Boyka.Mobile.Views.SignalsPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Boyka.Mobile.Controls"
+    Title="Signals">
+
+    <Grid Padding="22,22,22,12" RowDefinitions="Auto,*" RowSpacing="14">
+        <VerticalStackLayout Grid.Row="0" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="SIGNAL FEED" Style="{StaticResource Eyebrow}" />
+                    <Label Text="Signals" Style="{StaticResource PageTitle}" />
+                </VerticalStackLayout>
+                <Button
+                    Grid.Column="1"
+                    Text="{Binding RefreshButtonText}"
+                    Style="{StaticResource PrimaryButton}"
+                    Clicked="OnRefreshClicked"
+                    IsEnabled="{Binding CanRefresh}"
+                    VerticalOptions="Center"
+                    SemanticProperties.Hint="Refreshes signals from the Boyka API" />
+            </Grid>
+
+            <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center">
+                <controls:StatusBadge
+                    Text="{Binding ApiStatusText}"
+                    AccentColor="{Binding ApiStatusColor}"
+                    Margin="0,0,9,0" />
+                <ActivityIndicator
+                    IsRunning="{Binding IsLoading}"
+                    IsVisible="{Binding IsLoading}"
+                    Color="{StaticResource AccentPrimary}"
+                    VerticalOptions="Center" />
+            </FlexLayout>
+
+            <Label
+                Text="{Binding LastUpdatedText, StringFormat='Last successful refresh: {0}'}"
+                Style="{StaticResource SupportingText}" />
+
+            <Border
+                IsVisible="{Binding IsStale}"
+                Padding="12"
+                BackgroundColor="{StaticResource BgElevated}"
+                Stroke="{StaticResource Warning}"
+                StrokeShape="RoundRectangle 14">
+                <Label
+                    Text="{Binding StaleMessage}"
+                    TextColor="{StaticResource Warning}"
+                    FontSize="12" />
+            </Border>
+
+            <Border
+                IsVisible="{Binding HasError}"
+                Padding="12"
+                BackgroundColor="{StaticResource BgElevated}"
+                Stroke="{StaticResource Danger}"
+                StrokeShape="RoundRectangle 14">
+                <Label
+                    Text="{Binding ErrorMessage}"
+                    TextColor="{StaticResource Danger}"
+                    FontSize="12" />
+            </Border>
+
+            <Grid
+                ColumnDefinitions="*,*"
+                RowDefinitions="Auto,Auto,Auto"
+                ColumnSpacing="10"
+                RowSpacing="8"
+                IsVisible="{Binding IsFeedVisible}">
+                <Entry
+                    Grid.ColumnSpan="2"
+                    Text="{Binding SymbolSearch, Mode=TwoWay}"
+                    Placeholder="Filter by symbol"
+                    ClearButtonVisibility="WhileEditing"
+                    Keyboard="Text"
+                    TextColor="{StaticResource TextPrimary}"
+                    PlaceholderColor="{StaticResource TextSecondary}"
+                    BackgroundColor="{StaticResource BgElevated}"
+                    SemanticProperties.Description="Filter signals by symbol" />
+                <Picker
+                    Grid.Row="1"
+                    Title="Direction"
+                    ItemsSource="{Binding DirectionFilters}"
+                    SelectedItem="{Binding SelectedDirectionFilter, Mode=TwoWay}"
+                    TextColor="{StaticResource TextPrimary}"
+                    TitleColor="{StaticResource TextSecondary}"
+                    BackgroundColor="{StaticResource BgElevated}"
+                    SemanticProperties.Description="Filter signals by direction" />
+                <Picker
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Title="Status"
+                    ItemsSource="{Binding StatusFilters}"
+                    SelectedItem="{Binding SelectedStatusFilter, Mode=TwoWay}"
+                    TextColor="{StaticResource TextPrimary}"
+                    TitleColor="{StaticResource TextSecondary}"
+                    BackgroundColor="{StaticResource BgElevated}"
+                    SemanticProperties.Description="Filter signals by status" />
+                <Picker
+                    Grid.Row="2"
+                    Grid.ColumnSpan="2"
+                    Title="Date range"
+                    ItemsSource="{Binding DateFilters}"
+                    SelectedItem="{Binding SelectedDateFilter, Mode=TwoWay}"
+                    TextColor="{StaticResource TextPrimary}"
+                    TitleColor="{StaticResource TextSecondary}"
+                    BackgroundColor="{StaticResource BgElevated}"
+                    SemanticProperties.Description="Filter signals by creation date" />
+            </Grid>
+
+            <Grid
+                ColumnDefinitions="Auto,*"
+                ColumnSpacing="10"
+                IsVisible="{Binding IsDetailVisible}">
+                <Button
+                    Text="Back"
+                    Style="{StaticResource PrimaryButton}"
+                    Clicked="OnBackToFeedClicked"
+                    Padding="14,8" />
+                <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                    <Label Text="SIGNAL DETAILS" Style="{StaticResource Eyebrow}" />
+                    <Label Text="Review the available setup data." Style="{StaticResource SupportingText}" />
+                </VerticalStackLayout>
+            </Grid>
+        </VerticalStackLayout>
+
+        <Grid Grid.Row="1">
+            <CollectionView
+                ItemsSource="{Binding FilteredSignals}"
+                IsVisible="{Binding IsFeedVisible}"
+                SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="10" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource CardPanel}" Padding="15">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnSignalTapped" />
+                            </Border.GestureRecognizers>
+                            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label
+                                            Text="{Binding Symbol}"
+                                            FontFamily="OpenSansSemibold"
+                                            FontSize="17" />
+                                        <Label
+                                            Text="{Binding CreatedAt, StringFormat='{0:MMM d, yyyy · h:mm tt}'}"
+                                            Style="{StaticResource SupportingText}"
+                                            FontSize="11" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="5" HorizontalOptions="End">
+                                        <controls:StatusBadge
+                                            Text="{Binding DirectionLabel}"
+                                            AccentColor="{Binding DirectionColor}"
+                                            HorizontalOptions="End" />
+                                        <controls:StatusBadge
+                                            Text="{Binding StatusLabel}"
+                                            AccentColor="{Binding StatusColor}"
+                                            HorizontalOptions="End" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="3">
+                                        <Label Text="ENTRY" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                        <Label Text="{Binding EntryPriceText}" FontSize="12" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                        <Label Text="STOP" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                        <Label Text="{Binding StopLossText}" FontSize="12" />
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="2" Spacing="3">
+                                        <Label Text="TARGET" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                        <Label Text="{Binding TakeProfitText}" FontSize="12" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Label
+                                    Grid.Row="2"
+                                    Text="Tap to inspect signal details"
+                                    TextColor="{StaticResource AccentSecondary}"
+                                    FontSize="11" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Border
+                IsVisible="{Binding ShowEmptyState}"
+                VerticalOptions="Center"
+                Margin="12"
+                Padding="22"
+                BackgroundColor="{StaticResource BgSecondary}"
+                Stroke="{StaticResource BorderSubtle}"
+                StrokeShape="RoundRectangle 20">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding FilteredSignals.Count}" Value="0">
+                        <Setter Property="IsVisible" Value="True" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <VerticalStackLayout Spacing="9">
+                    <Label
+                        Text="{Binding EmptyStateTitle}"
+                        Style="{StaticResource SectionTitle}"
+                        HorizontalTextAlignment="Center" />
+                    <Label
+                        Text="{Binding EmptyStateMessage}"
+                        Style="{StaticResource SupportingText}"
+                        HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </Border>
+
+            <ScrollView IsVisible="{Binding IsDetailVisible}">
+                <VerticalStackLayout Spacing="14" Padding="0,0,0,18">
+                    <Border Style="{StaticResource CardPanel}">
+                        <VerticalStackLayout Spacing="14">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="{Binding SelectedSignal.Symbol}" Style="{StaticResource PageTitle}" FontSize="25" />
+                                    <Label
+                                        Text="{Binding SelectedSignalCreatedText, StringFormat='Created {0}'}"
+                                        Style="{StaticResource SupportingText}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="6" HorizontalOptions="End">
+                                    <controls:StatusBadge
+                                        Text="{Binding SelectedSignal.DirectionLabel}"
+                                        AccentColor="{Binding SelectedSignalDirectionColor}" />
+                                    <controls:StatusBadge
+                                        Text="{Binding SelectedSignal.StatusLabel}"
+                                        AccentColor="{Binding SelectedSignalStatusColor}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                            <Label
+                                Text="{Binding SelectedSignalAgeText, StringFormat='Signal age: {0}'}"
+                                Style="{StaticResource SupportingText}" />
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="ENTRY" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                    <Label Text="{Binding SelectedSignal.EntryPriceText}" FontSize="15" FontFamily="OpenSansSemibold" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                    <Label Text="STOP LOSS" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                    <Label Text="{Binding SelectedSignal.StopLossText}" FontSize="15" FontFamily="OpenSansSemibold" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Grid.Column="2" Spacing="4">
+                                    <Label Text="TAKE PROFIT" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                    <Label Text="{Binding SelectedSignal.TakeProfitText}" FontSize="15" FontFamily="OpenSansSemibold" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource CardPanel}">
+                        <VerticalStackLayout Spacing="11">
+                            <Label Text="Additional context" Style="{StaticResource SectionTitle}" />
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Timeframe" Style="{StaticResource SupportingText}" />
+                                <Label Grid.Column="1" Text="Not supplied by API" Style="{StaticResource SupportingText}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Strategy / source" Style="{StaticResource SupportingText}" />
+                                <Label Grid.Column="1" Text="Not supplied by API" Style="{StaticResource SupportingText}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Rationale" Style="{StaticResource SupportingText}" />
+                                <Label Grid.Column="1" Text="Not supplied by API" Style="{StaticResource SupportingText}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="Expiry" Style="{StaticResource SupportingText}" />
+                                <Label Grid.Column="1" Text="Not supplied by API" Style="{StaticResource SupportingText}" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Button
+                        Text="Review trade"
+                        Style="{StaticResource PrimaryButton}"
+                        Clicked="OnReviewTradeClicked"
+                        SemanticProperties.Hint="Opens a read-only trade review preview. No order is sent." />
+                    <Label
+                        Text="Reviewing a signal does not send an order. Trade approval will be added in Phase 4."
+                        Style="{StaticResource SupportingText}"
+                        HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</ContentPage>
