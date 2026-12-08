@@ -99,7 +99,9 @@ it belongs to.
    **BoykaEA** (or drag it onto the chart).
 3. In the EA properties dialog:
    - **Inputs tab** — fill in the parameters (see table below).
-   - **Common tab** — ensure **"Allow live trading"** is checked.
+   - **Common tab** — leave **"Allow live trading"** unchecked during strategy
+     analysis and parity testing. It is not needed to draw zones or evaluate
+     signals.
 4. Click **OK**.
 
 A smiley face icon in the chart's top-right corner confirms the EA is running.
@@ -113,10 +115,20 @@ A smiley face icon in the chart's top-right corner confirms the EA is running.
 | `BackendBaseUrl` | `https://localhost:7161` | Base URL of the Boyka AI backend. Must match the URL you added to the MT5 WebRequest allow-list. |
 | `ApiKey` | _(empty)_ | The raw API key returned by `POST /api/mt5/registrations`. **Required.** The EA will not start without it. |
 | `PollingIntervalSeconds` | `5` | How often (in seconds) the EA polls for new commands, sends heartbeats, and updates snapshots. |
-| `ExecutionEnabled` | `true` | Safety switch. Set to `false` to have the EA receive and log commands without placing any broker orders. Useful for testing connectivity. |
+| `ExecutionEnabled` | `false` | Safety switch. Leave it `false` to receive and log commands without placing broker orders. |
 | `EaVersion` | `1.0.0` | Version string reported to the backend in every heartbeat. |
 | `MagicNumber` | `20261117` | Integer stamped on every order placed by this EA. Lets you distinguish EA orders from manual orders in the history. |
 | `SlippagePoints` | `10` | Maximum allowed slippage in points. Orders outside this range will be rejected by the broker. |
+| `StrategyAnalysisEnabled` | `true` | Runs BOYKA v3 analysis on each completed chart bar. It does not transmit signals or place trades. |
+| `StrategyDrawZones` | `true` | Draws current demand/supply zones. A confirmed signal also draws Entry, SL, TP1, TP2 and TP3 levels. |
+| `StrategyZigZagLength` | `9` | BOYKA v3 confirmed-swing lookback. |
+| `StrategyFibFactor` | `0.33` | BOYKA v3 market-shift confirmation factor. |
+| `StrategyAtrLength` | `14` | Wilder ATR period used for the stop-loss buffer. |
+| `StrategyStopBufferAtr` | `0.25` | ATR multiple placed beyond the zone for the stop loss. |
+| `StrategyRewardRisk` | `5.0` | Final TP risk-reward multiple; capped at 5. |
+| `StrategyConfirmationBars` | `10` | Maximum completed bars allowed after a zone touch for confirmation. |
+| `StrategyVersion` | `BOYKA_v3` | Included in the stable local signal identifier. |
+| `StrategyPendingQueueLimit` | `100` | Maximum confirmed, locally queued signals awaiting Phase 3.3 publication. |
 
 ---
 
@@ -169,6 +181,26 @@ Useful messages to look for:
 | `Command received: <id>` | A command was dequeued. |
 | `OrderSend result: retcode=10009 status=FILLED` | Order executed successfully. |
 | `AcknowledgeCommand: HTTP 200` | Backend accepted the result. |
+| `BOYKA v3 signal DETECTED` | A completed candle met the initial local strategy event criteria. |
+| `BOYKA v3 signal CONFIRMED` | The zone retrace and confirmation rule qualified the signal. |
+| `PENDING_PUBLICATION (local only)` | The unique signal was queued locally; it has not been sent to the API or traded. |
+| `signal suppressed (duplicate)` | The same strategy candle/zone event was already queued. |
+
+### BOYKA v3 chart visuals and Phase 3.2 lifecycle
+
+With `StrategyDrawZones=true`, the EA draws the currently active local zones:
+
+- **Green rectangle:** bullish demand zone.
+- **Red rectangle:** bearish supply zone.
+- **Blue dashed level:** Entry, after a confirmed signal.
+- **Red dashed level:** Stop loss.
+- **Green/lime dashed levels:** TP1, TP2 and TP3.
+
+The local lifecycle is `DETECTED -> CONFIRMED -> PENDING_PUBLICATION`. It is
+intentionally not an order lifecycle. Signals remain in memory only until the
+future authenticated publisher is implemented; restarting the EA clears this
+temporary queue. Phase 3.3 must add durable retry/publish behaviour before a
+signal is considered delivered.
 
 ---
 

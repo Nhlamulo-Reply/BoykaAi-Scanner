@@ -1,0 +1,1288 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// ©BY Nhlamulo Reply Shikweni
+// Trade-signal additions preserve the original MSB-OB market-structure calculation.
+
+//@version=5
+indicator("Market Structure Break & Order Block + Trade Signals", "Boyka v3", overlay=true, max_lines_count=500, max_labels_count=500, max_bars_back=4900, max_boxes_count=500)
+
+//====================================================
+// ORIGINAL SETTINGS
+//====================================================
+settings = "Settings"
+zigzag_len = input.int(9, "ZigZag Length", group=settings)
+show_zigzag = input.bool(false, "Show Zigzag", group=settings)
+fib_factor = input.float(0.33, "Fib Factor for breakout confirmation", minval=0, maxval=1, step=0.01, group=settings)
+text_size = input.string(size.tiny, "Text Size", options=[size.tiny, size.small, size.normal, size.large, size.huge], group=settings)
+max_bullish_zones = input.int(3, "Maximum Bullish Zones", minval=1, maxval=20, group=settings)
+max_bearish_zones = input.int(3, "Maximum Bearish Zones", minval=1, maxval=20, group=settings)
+show_bullish_msb = input.bool(true, "Show Latest Bullish CHOCH", group=settings)
+show_bearish_msb = input.bool(true, "Show Latest Bearish CHOCH", group=settings)
+
+bu_ob_inline_color = "Bu-OB Colors"
+be_ob_inline_color = "Be-OB Colors"
+bu_bb_inline_color = "Bu-BB Colors"
+be_bb_inline_color = "Be-BB Colors"
+
+bu_ob_display_settings = "Bu-OB Display Settings"
+bu_ob_color = input.color(color.new(color.green, 70), "Color", group=bu_ob_display_settings, inline=bu_ob_inline_color)
+bu_ob_border_color = input.color(color.green, "Border Color", group=bu_ob_display_settings, inline=bu_ob_inline_color)
+bu_ob_text_color = input.color(color.green, "Text Color", group=bu_ob_display_settings, inline=bu_ob_inline_color)
+
+be_ob_display_settings = "Be-OB Display Settings"
+be_ob_color = input.color(color.new(color.red, 70), "Color", group=be_ob_display_settings, inline=be_ob_inline_color)
+be_ob_border_color = input.color(color.red, "Border Color", group=be_ob_display_settings, inline=be_ob_inline_color)
+be_ob_text_color = input.color(color.red, "Text Color", group=be_ob_display_settings, inline=be_ob_inline_color)
+
+bu_bb_display_settings = "Bu-BB & Bu-MB Display Settings"
+bu_bb_color = input.color(color.new(color.green, 70), "Color", group=bu_bb_display_settings, inline=bu_bb_inline_color)
+bu_bb_border_color = input.color(color.green, "Border Color", group=bu_bb_display_settings, inline=bu_bb_inline_color)
+bu_bb_text_color = input.color(color.green, "Text Color", group=bu_bb_display_settings, inline=bu_bb_inline_color)
+
+be_bb_display_settings = "Be-BB & Be-MB Display Settings"
+be_bb_color = input.color(color.new(color.red, 70), "Color", group=be_bb_display_settings, inline=be_bb_inline_color)
+be_bb_border_color = input.color(color.red, "Border Color", group=be_bb_display_settings, inline=be_bb_inline_color)
+be_bb_text_color = input.color(color.red, "Text Color", group=be_bb_display_settings, inline=be_bb_inline_color)
+
+//====================================================
+// TRADE SIGNAL SETTINGS
+//====================================================
+trade_settings = "Trade Signal Settings"
+enable_trades = input.bool(true, "Enable BUY/SELL Signals", group=trade_settings)
+enable_reversal_signals = input.bool(true, "Enable Reversal Signals", group=trade_settings)
+enable_continuation_signals = input.bool(true, "Enable Continuation Signals", group=trade_settings)
+show_trade_labels = input.bool(true, "Show Trade Summary Labels", group=trade_settings)
+show_trade_lines = input.bool(true, "Show Entry / SL / TP Lines", group=trade_settings)
+show_trade_price_labels = input.bool(true, "Show Trade Price Labels", group=trade_settings)
+trade_line_length = input.int(20, "Trade Line Length (bars)", minval=1, maxval=500, group=trade_settings)
+confirmation_window_bars = input.int(10, "Confirmation Window (bars)", minval=1, maxval=100, group=trade_settings)
+atr_length = input.int(14, "ATR Length", minval=1, group=trade_settings)
+sl_buffer = input.float(0.25, "SL ATR Buffer", minval=0.0, step=0.05, group=trade_settings)
+rr_target_input = input.float(5.0, "Final TP Risk:Reward (maximum 1:5)", minval=1.0, maxval=5.0, step=0.25, group=trade_settings)
+rr_target = math.min(rr_target_input, 5.0)
+use_min_body_atr = input.bool(false, "Use Minimum Confirmation Body Filter", group=trade_settings)
+min_body_atr = input.float(0.25, "Minimum Confirmation Body (ATR)", minval=0.0, step=0.05, group=trade_settings)
+use_bullish_rejection = input.bool(true, "Bullish Rejection", group=trade_settings, inline="buy_confirm")
+use_bullish_engulfing = input.bool(true, "Bullish Engulfing", group=trade_settings, inline="buy_confirm")
+use_bullish_close_back = input.bool(true, "Bullish Close-Back-Inside", group=trade_settings, inline="buy_confirm")
+use_bearish_rejection = input.bool(true, "Bearish Rejection", group=trade_settings, inline="sell_confirm")
+use_bearish_engulfing = input.bool(true, "Bearish Engulfing", group=trade_settings, inline="sell_confirm")
+use_bearish_close_back = input.bool(true, "Bearish Close-Back-Inside", group=trade_settings, inline="sell_confirm")
+allow_touch_only = input.bool(false, "Allow Touch-Only Signals", group=trade_settings)
+show_signal_debug = input.bool(true, "Show Signal Rejection Debug", group=trade_settings)
+
+structure_settings = "BOS / CHOCH Settings"
+enable_bos = input.bool(true, "Enable BOS", group=structure_settings)
+enable_choch = input.bool(true, "Enable CHOCH", group=structure_settings)
+show_swing_classes = input.bool(false, "Show HH / HL / LH / LL", group=structure_settings)
+show_major_structure = input.bool(true, "Show Major Structure", group=structure_settings)
+show_internal_structure = input.bool(false, "Show Internal Structure", group=structure_settings)
+shade_major_trend = input.bool(true, "Shade Major Trend", group=structure_settings)
+minimum_break_ticks = input.float(0.0, "Minimum Break Distance (ticks; 0 = disabled)", minval=0.0, step=1.0, group=structure_settings)
+structure_history_limit = input.int(10, "History Limit per Event Type", minval=1, maxval=50, group=structure_settings)
+structure_break_distance = minimum_break_ticks * syminfo.mintick
+
+//====================================================
+// ORIGINAL ARRAYS
+//====================================================
+var float[] high_points_arr = array.new_float()
+var int[] high_index_arr = array.new_int()
+var float[] low_points_arr = array.new_float()
+var int[] low_index_arr = array.new_int()
+
+// Start these arrays empty. The original array.new_box(5) pre-filled them
+// with five na elements, which could cause box.get_* calls on na values.
+var box[] bu_ob_boxes = array.new_box()
+var box[] be_ob_boxes = array.new_box()
+var box[] bu_bb_boxes = array.new_box()
+var box[] be_bb_boxes = array.new_box()
+var int[] bu_ob_created_bars = array.new_int()
+var int[] be_ob_created_bars = array.new_int()
+var int[] bu_bb_created_bars = array.new_int()
+var int[] be_bb_created_bars = array.new_int()
+
+var line[] zigzag_lines = array.new_line()
+var line latest_bullish_msb_line = na
+var label latest_bullish_msb_label = na
+var line latest_bearish_msb_line = na
+var label latest_bearish_msb_label = na
+
+// Each signal is linked to the exact zone that generated it.
+var box[] signalZones = array.new_box()
+var label[] signalLabels = array.new_label()
+var line[] signalEntryLines = array.new_line()
+var line[] signalStopLines = array.new_line()
+var line[] signalTP1Lines = array.new_line()
+var line[] signalTP2Lines = array.new_line()
+var line[] signalTP3Lines = array.new_line()
+var label[] signalEntryLabels = array.new_label()
+var label[] signalStopLabels = array.new_label()
+var label[] signalTP1Labels = array.new_label()
+var label[] signalTP2Labels = array.new_label()
+var label[] signalTP3Labels = array.new_label()
+var int[] signalBars = array.new_int()
+var bool[] signalDirections = array.new_bool()
+var string[] signalSetupTypes = array.new_string()
+var string[] signalZoneTypes = array.new_string()
+var float[] signalEntries = array.new_float()
+var float[] signalStops = array.new_float()
+var float[] signalTP1Prices = array.new_float()
+var float[] signalTP2Prices = array.new_float()
+var float[] signalFinalTargets = array.new_float()
+// Display-only metadata: it never controls whether a BUY/SELL signal is generated.
+var float[] signalStrengthScores = array.new_float()
+var bool[] signalTP1Completed = array.new_bool()
+var bool[] signalTP2Completed = array.new_bool()
+var bool[] signalTP3Completed = array.new_bool()
+var string[] signalTradeStatuses = array.new_string()
+var int[] signalZoneSourceBars = array.new_int()
+var string[] signalDebugMessages = array.new_string()
+var float[] signalEntryCandleLows = array.new_float()
+var label[] completedTradeMarkers = array.new_label()
+var string[] completedTradeStatuses = array.new_string()
+var box[] touched_zone_boxes = array.new_box()
+var int[] touched_zone_bars = array.new_int()
+var box[] expired_zone_boxes = array.new_box()
+var bool[] expired_zone_left = array.new_bool()
+var box[] setup_zone_boxes = array.new_box()
+var string[] setup_zone_classes = array.new_string()
+var string[] setup_zone_types = array.new_string()
+var int[] setup_zone_event_bars = array.new_int()
+
+var line[] major_bos_lines = array.new_line()
+var label[] major_bos_labels = array.new_label()
+var line[] major_choch_lines = array.new_line()
+var label[] major_choch_labels = array.new_label()
+var line[] internal_bos_lines = array.new_line()
+var label[] internal_bos_labels = array.new_label()
+var line[] internal_choch_lines = array.new_line()
+var label[] internal_choch_labels = array.new_label()
+var label[] swing_class_labels = array.new_label()
+
+// State values: 1 bullish, -1 bearish, 0 neutral, 2/-2 transition awaiting BOS.
+var int major_structure_state = 0
+var int major_trend_start_bar = na
+var bool bullish_bos_confirmed = false
+var bool bearish_bos_confirmed = false
+var int last_bullish_continuation_bos_bar = na
+var int last_bearish_continuation_bos_bar = na
+var int last_bullish_continuation_hl_index = na
+var int last_bearish_continuation_lh_index = na
+var int last_bullish_reversal_event_bar = na
+var int last_bearish_reversal_event_bar = na
+var int consumed_major_high_index = na
+var int consumed_major_low_index = na
+var float protected_major_high = na
+var int protected_major_high_index = na
+var float protected_major_low = na
+var int protected_major_low_index = na
+var int major_transition_bar = na
+var float transition_bos_level = na
+var int transition_bos_level_index = na
+var int last_classified_high_index = na
+var int last_classified_low_index = na
+
+var float[] internal_high_values = array.new_float()
+var int[] internal_high_indices = array.new_int()
+var float[] internal_low_values = array.new_float()
+var int[] internal_low_indices = array.new_int()
+var int internal_structure_state = 0
+var int consumed_internal_high_index = na
+var int consumed_internal_low_index = na
+var float protected_internal_high = na
+var int protected_internal_high_index = na
+var float protected_internal_low = na
+var int protected_internal_low_index = na
+
+f_store_structure_event(_line_array, _label_array, _event_line, _event_label, _limit) =>
+    array.push(_line_array, _event_line)
+    array.push(_label_array, _event_label)
+    while array.size(_line_array) > _limit
+        line.delete(array.shift(_line_array))
+        label.delete(array.shift(_label_array))
+    0
+
+//====================================================
+// ORIGINAL ZIGZAG / MARKET STRUCTURE CALCULATION
+//====================================================
+to_up = high >= ta.highest(zigzag_len)
+to_down = low <= ta.lowest(zigzag_len)
+
+trend = 1
+trend := nz(trend[1], 1)
+trend := trend == 1 and to_down ? -1 : trend == -1 and to_up ? 1 : trend
+
+last_trend_up_since = ta.barssince(to_up[1])
+low_val = ta.lowest(nz(last_trend_up_since > 0 ? last_trend_up_since : 1, 1))
+low_index = bar_index - ta.barssince(low_val == low)
+
+last_trend_down_since = ta.barssince(to_down[1])
+high_val = ta.highest(nz(last_trend_down_since > 0 ? last_trend_down_since : 1, 1))
+high_index = bar_index - ta.barssince(high_val == high)
+
+if ta.change(trend) != 0
+    if trend == 1
+        array.push(low_points_arr, low_val)
+        array.push(low_index_arr, low_index)
+    if trend == -1
+        array.push(high_points_arr, high_val)
+        array.push(high_index_arr, high_index)
+
+f_get_high(ind) =>
+    [array.get(high_points_arr, array.size(high_points_arr) - 1 - ind), array.get(high_index_arr, array.size(high_index_arr) - 1 - ind)]
+
+f_get_low(ind) =>
+    [array.get(low_points_arr, array.size(low_points_arr) - 1 - ind), array.get(low_index_arr, array.size(low_index_arr) - 1 - ind)]
+
+// Delete only the drawing objects that belong to an active trade.
+// This helper is presentation/state management only; it never changes signal qualification.
+f_delete_trade_drawings(_index) =>
+    oldSummary = array.get(signalLabels, _index)
+    oldEntryLine = array.get(signalEntryLines, _index)
+    oldStopLine = array.get(signalStopLines, _index)
+    oldTP1Line = array.get(signalTP1Lines, _index)
+    oldTP2Line = array.get(signalTP2Lines, _index)
+    oldTP3Line = array.get(signalTP3Lines, _index)
+    oldEntryLabel = array.get(signalEntryLabels, _index)
+    oldStopLabel = array.get(signalStopLabels, _index)
+    oldTP1Label = array.get(signalTP1Labels, _index)
+    oldTP2Label = array.get(signalTP2Labels, _index)
+    oldTP3Label = array.get(signalTP3Labels, _index)
+
+    if not na(oldSummary)
+        label.delete(oldSummary)
+    if not na(oldEntryLine)
+        line.delete(oldEntryLine)
+    if not na(oldStopLine)
+        line.delete(oldStopLine)
+    if not na(oldTP1Line)
+        line.delete(oldTP1Line)
+    if not na(oldTP2Line)
+        line.delete(oldTP2Line)
+    if not na(oldTP3Line)
+        line.delete(oldTP3Line)
+    if not na(oldEntryLabel)
+        label.delete(oldEntryLabel)
+    if not na(oldStopLabel)
+        label.delete(oldStopLabel)
+    if not na(oldTP1Label)
+        label.delete(oldTP1Label)
+    if not na(oldTP2Label)
+        label.delete(oldTP2Label)
+    if not na(oldTP3Label)
+        label.delete(oldTP3Label)
+
+    array.set(signalLabels, _index, na)
+    array.set(signalEntryLines, _index, na)
+    array.set(signalStopLines, _index, na)
+    array.set(signalTP1Lines, _index, na)
+    array.set(signalTP2Lines, _index, na)
+    array.set(signalTP3Lines, _index, na)
+    array.set(signalEntryLabels, _index, na)
+    array.set(signalStopLabels, _index, na)
+    array.set(signalTP1Labels, _index, na)
+    array.set(signalTP2Labels, _index, na)
+    array.set(signalTP3Labels, _index, na)
+    0
+
+// When a source zone is removed, clear its unfinished active display but retain
+// completed-trade history and the signal record used by the table.
+f_clear_zone_signal(_zone) =>
+    signalIndex = array.indexof(signalZones, _zone)
+    if signalIndex >= 0
+        if array.get(signalBars, signalIndex) >= 0
+            f_delete_trade_drawings(signalIndex)
+            array.set(signalBars, signalIndex, -1)
+            array.set(signalTradeStatuses, signalIndex, "INVALIDATED")
+        array.set(signalZones, signalIndex, na)
+    0
+
+// When TP3 is reached, retain one historical BUY TP3 / SELL TP3 marker.
+// SL and superseded signals do not leave active Entry/SL/TP levels behind.
+f_finalize_trade(_index, _status) =>
+    if _index >= 0 and _index < array.size(signalBars)
+        isBuy = array.get(signalDirections, _index)
+        entryBar = array.get(signalBars, _index)
+        entryCandleLow = array.get(signalEntryCandleLows, _index)
+        f_delete_trade_drawings(_index)
+        if _status == "COMPLETED"
+            array.set(signalTP1Completed, _index, true)
+            array.set(signalTP2Completed, _index, true)
+            array.set(signalTP3Completed, _index, true)
+            markerText = isBuy ? "BUY TP3" : "SELL TP3"
+            markerColor = isBuy ? color.green : color.red
+            // Preserve the ORIGINAL indicator's historical marker placement:
+            // anchor BUY TP3 / SELL TP3 to the original signal candle's low.
+            marker = label.new(entryBar, entryCandleLow, markerText, style=label.style_label_up, color=markerColor, textcolor=color.white, size=size.tiny)
+            array.set(signalEntryLabels, _index, marker)
+            array.push(completedTradeMarkers, marker)
+            array.push(completedTradeStatuses, _status)
+            while array.size(completedTradeMarkers) > 150
+                label.delete(array.shift(completedTradeMarkers))
+                array.shift(completedTradeStatuses)
+        array.set(signalTradeStatuses, _index, _status)
+        array.set(signalBars, _index, -1)
+    0
+
+f_register_zone_setup(_zone, _setup_class, _zone_type, _event_bar) =>
+    array.push(setup_zone_boxes, _zone)
+    array.push(setup_zone_classes, _setup_class)
+    array.push(setup_zone_types, _zone_type)
+    array.push(setup_zone_event_bars, _event_bar)
+    0
+
+f_zone_metadata_index(_zone) =>
+    array.indexof(setup_zone_boxes, _zone)
+
+f_zone_touch_bar(_zone) =>
+    metadataIndex = f_zone_metadata_index(_zone)
+    int eventBar = bar_index
+    if metadataIndex >= 0 and metadataIndex < array.size(setup_zone_event_bars)
+        eventBar := array.get(setup_zone_event_bars, metadataIndex)
+    touchIndex = array.indexof(touched_zone_boxes, _zone)
+    zoneTouchedNow = bar_index > eventBar and low <= box.get_top(_zone) and high >= box.get_bottom(_zone)
+    if touchIndex >= 0
+        if touchIndex < array.size(touched_zone_bars)
+            storedTouchBar = array.get(touched_zone_bars, touchIndex)
+            if bar_index - storedTouchBar > confirmation_window_bars
+                array.remove(touched_zone_boxes, touchIndex)
+                array.remove(touched_zone_bars, touchIndex)
+                if not array.includes(expired_zone_boxes, _zone)
+                    array.push(expired_zone_boxes, _zone)
+                    array.push(expired_zone_left, false)
+                touchIndex := -1
+        else
+            array.remove(touched_zone_boxes, touchIndex)
+            touchIndex := -1
+    expiredIndex = array.indexof(expired_zone_boxes, _zone)
+    bool expiredCanRetouch = expiredIndex < 0
+    if expiredIndex >= 0
+        if expiredIndex < array.size(expired_zone_left)
+            if not zoneTouchedNow
+                array.set(expired_zone_left, expiredIndex, true)
+            expiredCanRetouch := array.get(expired_zone_left, expiredIndex)
+        else
+            array.remove(expired_zone_boxes, expiredIndex)
+            expiredIndex := -1
+            expiredCanRetouch := true
+    if touchIndex < 0 and zoneTouchedNow and expiredCanRetouch
+        if expiredIndex >= 0
+            array.remove(expired_zone_boxes, expiredIndex)
+            array.remove(expired_zone_left, expiredIndex)
+        array.push(touched_zone_boxes, _zone)
+        array.push(touched_zone_bars, bar_index)
+        touchIndex := array.size(touched_zone_bars) - 1
+    int result = na
+    if touchIndex >= 0
+        result := array.get(touched_zone_bars, touchIndex)
+    result
+
+f_clear_zone_touch(_zone) =>
+    touchIndex = array.indexof(touched_zone_boxes, _zone)
+    if touchIndex >= 0
+        array.remove(touched_zone_boxes, touchIndex)
+        if touchIndex < array.size(touched_zone_bars)
+            array.remove(touched_zone_bars, touchIndex)
+    expiredIndex = array.indexof(expired_zone_boxes, _zone)
+    if expiredIndex >= 0
+        array.remove(expired_zone_boxes, expiredIndex)
+        if expiredIndex < array.size(expired_zone_left)
+            array.remove(expired_zone_left, expiredIndex)
+    metadataIndex = f_zone_metadata_index(_zone)
+    if metadataIndex >= 0
+        array.remove(setup_zone_boxes, metadataIndex)
+        array.remove(setup_zone_classes, metadataIndex)
+        array.remove(setup_zone_types, metadataIndex)
+        array.remove(setup_zone_event_bars, metadataIndex)
+    0
+
+f_remove_zone(_box_arr, _created_bars, _index) =>
+    zone = array.get(_box_arr, _index)
+    if not na(zone)
+        f_clear_zone_signal(zone)
+        f_clear_zone_touch(zone)
+        box.delete(zone)
+    array.remove(_box_arr, _index)
+    array.remove(_created_bars, _index)
+    0
+
+f_trim_zones(_ob_arr, _ob_created_bars, _bb_arr, _bb_created_bars, _limit) =>
+    while array.size(_ob_arr) + array.size(_bb_arr) > _limit
+        removeOb = false
+        if array.size(_ob_arr) > 0
+            if array.size(_bb_arr) == 0
+                removeOb := true
+            else
+                removeOb := array.get(_ob_created_bars, 0) <= array.get(_bb_created_bars, 0)
+        if removeOb
+            oldest = array.get(_ob_arr, 0)
+            f_clear_zone_signal(oldest)
+            f_clear_zone_touch(oldest)
+            box.delete(oldest)
+            array.remove(_ob_arr, 0)
+            array.remove(_ob_created_bars, 0)
+        else
+            oldest = array.get(_bb_arr, 0)
+            f_clear_zone_signal(oldest)
+            f_clear_zone_touch(oldest)
+            box.delete(oldest)
+            array.remove(_bb_arr, 0)
+            array.remove(_bb_created_bars, 0)
+    0
+
+f_create_trade(_zone, _is_buy, _setup_type, _zone_type, _entry, _sl, _tp1, _tp2, _tp3, _debug_message) =>
+    // A new accepted signal replaces only the previous active display.
+    // The existing signal-generation conditions that called this function are unchanged.
+    if array.size(signalBars) > 0
+        for oldIndex = 0 to array.size(signalBars) - 1
+            if array.get(signalBars, oldIndex) >= 0
+                f_delete_trade_drawings(oldIndex)
+                array.set(signalBars, oldIndex, -1)
+                array.set(signalTradeStatuses, oldIndex, "SUPERSEDED")
+
+    // Display-only confluence score. It is calculated after the original signal
+    // has already passed every existing condition; it never blocks or changes a signal.
+    zoneTopForScore = box.get_top(_zone)
+    zoneBottomForScore = box.get_bottom(_zone)
+    zoneMidForScore = (zoneTopForScore + zoneBottomForScore) / 2.0
+    stopRiskForScore = math.abs(_entry - _sl)
+    zoneDistanceRisk = stopRiskForScore > 0 ? math.abs(_entry - zoneMidForScore) / stopRiskForScore : 1.0
+    trendAlignedForScore = (_is_buy and major_structure_state == 1) or (not _is_buy and major_structure_state == -1)
+    transitionAlignedForScore = (_is_buy and (major_structure_state == 2 or major_structure_state == 3)) or (not _is_buy and (major_structure_state == -2 or major_structure_state == -3))
+    structurePoints = trendAlignedForScore ? 25.0 : transitionAlignedForScore ? 18.0 : 12.0
+    zonePoints = _zone_type == "OB" ? 15.0 : 12.0
+    proximityPoints = 25.0 * math.max(0.0, 1.0 - zoneDistanceRisk / 2.0)
+    candleBodyForScore = math.abs(close - open)
+    directionalCandleForScore = _is_buy ? close > open : close < open
+    candlePoints = directionalCandleForScore ? (candleBodyForScore > 0 ? 15.0 : 10.0) : 8.0
+    setupPoints = _setup_type == "CONTINUATION" ? 20.0 : 15.0
+    signalStrength = math.min(100.0, structurePoints + zonePoints + proximityPoints + candlePoints + setupPoints)
+
+    direction = _is_buy ? "BUY" : "SELL"
+    tradeText = _setup_type + " " + direction + "\n" + _zone_type + "\nEntry: " + str.tostring(_entry, format.mintick) + "\nSL: " + str.tostring(_sl, format.mintick) + "\nTP1: " + str.tostring(_tp1, format.mintick) + "\nTP2: " + str.tostring(_tp2, format.mintick) + "\nTP3: " + str.tostring(_tp3, format.mintick) + "\nRR: 1:" + str.tostring(rr_target)
+    label summary = na
+    if show_trade_labels
+        summary := label.new(bar_index, _is_buy ? low : high, tradeText, style=_is_buy ? label.style_label_up : label.style_label_down, color=_is_buy ? color.green : color.red, textcolor=color.white, size=size.tiny)
+
+    line entryLine = na
+    line stopLine = na
+    line tp1Line = na
+    line tp2Line = na
+    line tp3Line = na
+    if show_trade_lines
+        lineEnd = bar_index + trade_line_length
+        entryLine := line.new(bar_index, _entry, lineEnd, _entry, color=color.blue, width=2)
+        stopLine := line.new(bar_index, _sl, lineEnd, _sl, color=color.red, width=2)
+        tp1Line := line.new(bar_index, _tp1, lineEnd, _tp1, color=color.green, style=line.style_dashed)
+        tp2Line := line.new(bar_index, _tp2, lineEnd, _tp2, color=color.green, style=line.style_dashed)
+        tp3Line := line.new(bar_index, _tp3, lineEnd, _tp3, color=color.lime, width=2)
+
+    label entryLabel = na
+    label stopLabel = na
+    label tp1Label = na
+    label tp2Label = na
+    label tp3Label = na
+    if show_trade_price_labels
+        labelX = bar_index + trade_line_length
+        entryLabel := label.new(labelX, _entry, "ENTRY " + str.tostring(_entry, format.mintick), style=label.style_label_left, color=color.blue, textcolor=color.white, size=size.tiny)
+        stopLabel := label.new(labelX, _sl, "SL " + str.tostring(_sl, format.mintick), style=label.style_label_left, color=color.red, textcolor=color.white, size=size.tiny)
+        tp1Label := label.new(labelX, _tp1, "TP1 " + str.tostring(_tp1, format.mintick), style=label.style_label_left, color=color.green, textcolor=color.white, size=size.tiny)
+        tp2Label := label.new(labelX, _tp2, "TP2 " + str.tostring(_tp2, format.mintick), style=label.style_label_left, color=color.green, textcolor=color.white, size=size.tiny)
+        tp3Label := label.new(labelX, _tp3, "TP3 " + str.tostring(_tp3, format.mintick), style=label.style_label_left, color=color.lime, textcolor=color.black, size=size.tiny)
+
+    array.push(signalZones, _zone)
+    array.push(signalLabels, summary)
+    array.push(signalEntryLines, entryLine)
+    array.push(signalStopLines, stopLine)
+    array.push(signalTP1Lines, tp1Line)
+    array.push(signalTP2Lines, tp2Line)
+    array.push(signalTP3Lines, tp3Line)
+    array.push(signalEntryLabels, entryLabel)
+    array.push(signalStopLabels, stopLabel)
+    array.push(signalTP1Labels, tp1Label)
+    array.push(signalTP2Labels, tp2Label)
+    array.push(signalTP3Labels, tp3Label)
+    array.push(signalBars, bar_index)
+    array.push(signalDirections, _is_buy)
+    array.push(signalSetupTypes, _setup_type)
+    array.push(signalZoneTypes, _zone_type)
+    array.push(signalEntries, _entry)
+    array.push(signalStops, _sl)
+    array.push(signalTP1Prices, _tp1)
+    array.push(signalTP2Prices, _tp2)
+    array.push(signalFinalTargets, _tp3)
+    array.push(signalStrengthScores, signalStrength)
+    array.push(signalTP1Completed, false)
+    array.push(signalTP2Completed, false)
+    array.push(signalTP3Completed, false)
+    array.push(signalTradeStatuses, "ACTIVE")
+    array.push(signalZoneSourceBars, box.get_left(_zone))
+    array.push(signalDebugMessages, _debug_message)
+    array.push(signalEntryCandleLows, low)
+    alert(direction + " " + _setup_type + " | " + _zone_type + " from bar " + str.tostring(box.get_left(_zone)) + " | Entry " + str.tostring(_entry, format.mintick) + " | SL " + str.tostring(_sl, format.mintick) + " | TP1 " + str.tostring(_tp1, format.mintick) + " | TP2 " + str.tostring(_tp2, format.mintick) + " | TP3 " + str.tostring(_tp3, format.mintick) + " | RR 1:" + str.tostring(rr_target), alert.freq_all)
+    0
+
+f_zone_confirmation(_zone, _is_buy, _touch_bar, _atr) =>
+    zoneTop = box.get_top(_zone)
+    zoneBottom = box.get_bottom(_zone)
+    zoneMid = (zoneTop + zoneBottom) / 2.0
+    candleBody = math.abs(close - open)
+    priorBearBody = close[1] < open[1]
+    priorBullBody = close[1] > open[1]
+    bullishEngulfing = close > open and priorBearBody and open <= close[1] and close >= open[1]
+    bearishEngulfing = close < open and priorBullBody and open >= close[1] and close <= open[1]
+    touchRecorded = not na(_touch_bar) and bar_index >= _touch_bar
+    lowerWick = math.min(open, close) - low
+    upperWick = high - math.max(open, close)
+    bullishRejection = close > open and low <= zoneTop and close > zoneMid and lowerWick >= candleBody
+    bearishRejection = close < open and high >= zoneBottom and close < zoneMid and upperWick >= candleBody
+    // Close-back confirmation requires a directional close inside the exact zone bounds.
+    bullishCloseBack = close > open and close >= zoneBottom and close <= zoneTop and low <= zoneTop
+    bearishCloseBack = close < open and close <= zoneTop and close >= zoneBottom and high >= zoneBottom
+    bodyAllowed = not use_min_body_atr or (not na(_atr) and candleBody >= _atr * min_body_atr)
+    selectedConfirmation = _is_buy ? ((use_bullish_rejection and bullishRejection) or (use_bullish_engulfing and bullishEngulfing) or (use_bullish_close_back and bullishCloseBack)) : ((use_bearish_rejection and bearishRejection) or (use_bearish_engulfing and bearishEngulfing) or (use_bearish_close_back and bearishCloseBack))
+    (allow_touch_only and not na(_touch_bar) and bar_index == _touch_bar) or (touchRecorded and bodyAllowed and selectedConfirmation)
+
+f_process_zone(_zone, _is_buy, _atr, _market, _major_state, _bullish_bos, _bearish_bos) =>
+    bool generated = false
+    string debugMessage = "Waiting for structure"
+    string setupClass = ""
+    string zoneType = ""
+    metadataIndex = f_zone_metadata_index(_zone)
+    if metadataIndex >= 0
+        setupClass := array.get(setup_zone_classes, metadataIndex)
+        zoneType := array.get(setup_zone_types, metadataIndex)
+        eventBar = array.get(setup_zone_event_bars, metadataIndex)
+        zoneReference = zoneType + " from bar " + str.tostring(box.get_left(_zone))
+        setupEnabled = setupClass == "REVERSAL" ? enable_reversal_signals : enable_continuation_signals
+        correctDirection = _is_buy ? _market == 1 : _market == -1
+        latestReversal = _is_buy ? (not na(last_bullish_reversal_event_bar) and eventBar == last_bullish_reversal_event_bar) : (not na(last_bearish_reversal_event_bar) and eventBar == last_bearish_reversal_event_bar)
+        correctStructure = setupClass == "REVERSAL" ? correctDirection and latestReversal : (_is_buy ? (_major_state == 1 and _bullish_bos) : (_major_state == -1 and _bearish_bos))
+        if not setupEnabled
+            debugMessage := setupClass + " signals disabled: " + zoneReference
+        else if not correctDirection
+            debugMessage := _market == 0 ? "Required market shift not confirmed: " + zoneReference : "Wrong direction: " + zoneReference
+        else if not correctStructure
+            debugMessage := "Required structure not confirmed: " + zoneReference
+        else if array.includes(signalZones, _zone)
+            debugMessage := "Already signalled: " + setupClass + " " + zoneReference
+        else
+            touchBar = f_zone_touch_bar(_zone)
+            if na(touchBar)
+                debugMessage := array.includes(expired_zone_boxes, _zone) ? "Confirmation window expired: " + zoneReference : "Waiting for retrace: " + zoneReference
+            else if bar_index - touchBar > confirmation_window_bars
+                debugMessage := "Confirmation window expired: " + zoneReference
+            else if not f_zone_confirmation(_zone, _is_buy, touchBar, _atr)
+                debugMessage := "Zone touched; no valid candle confirmation: " + zoneReference
+            else
+                zoneTop = box.get_top(_zone)
+                zoneBottom = box.get_bottom(_zone)
+                entry = close
+                sl = _is_buy ? zoneBottom - _atr * sl_buffer : zoneTop + _atr * sl_buffer
+                risk = _is_buy ? entry - sl : sl - entry
+                target1 = _is_buy ? entry + risk * 2.0 : entry - risk * 2.0
+                target2 = _is_buy ? entry + risk * 3.0 : entry - risk * 3.0
+                target3 = _is_buy ? entry + risk * rr_target : entry - risk * rr_target
+                pricesValid = not na(zoneTop) and not na(zoneBottom) and not na(entry) and not na(_atr) and not na(sl) and not na(risk) and not na(target1) and not na(target2) and not na(target3) and risk > syminfo.mintick and (_is_buy ? sl < zoneBottom and sl < entry and entry < target1 and entry < target2 and entry < target3 : sl > zoneTop and sl > entry and entry > target1 and entry > target2 and entry > target3) and rr_target <= 5.0
+                if pricesValid
+                    direction = _is_buy ? "BUY" : "SELL"
+                    debugMessage := direction + " " + setupClass + ": confirmed at " + zoneReference
+                    f_create_trade(_zone, _is_buy, setupClass, zoneType, entry, sl, target1, target2, target3, debugMessage)
+                    generated := true
+                else
+                    debugMessage := "Invalid stop loss / risk: " + zoneReference
+    [generated, debugMessage, setupClass, zoneType]
+
+// Wait until two swing highs and lows exist before reading index 0 and 1.
+enough_swings = array.size(high_points_arr) >= 2 and array.size(low_points_arr) >= 2
+float h0 = na
+float h1 = na
+int h0i = na
+int h1i = na
+float l0 = na
+float l1 = na
+int l0i = na
+int l1i = na
+
+if enough_swings
+    [h0_tmp, h0i_tmp] = f_get_high(0)
+    [h1_tmp, h1i_tmp] = f_get_high(1)
+    [l0_tmp, l0i_tmp] = f_get_low(0)
+    [l1_tmp, l1i_tmp] = f_get_low(1)
+    h0 := h0_tmp
+    h0i := h0i_tmp
+    h1 := h1_tmp
+    h1i := h1i_tmp
+    l0 := l0_tmp
+    l0i := l0i_tmp
+    l1 := l1_tmp
+    l1i := l1i_tmp
+
+if ta.change(trend) != 0 and show_zigzag and enough_swings
+    if trend == 1
+        zigzagLine = line.new(h0i, h0, l0i, l0)
+        array.push(zigzag_lines, zigzagLine)
+    if trend == -1
+        zigzagLine = line.new(l0i, l0, h0i, h0)
+        array.push(zigzag_lines, zigzagLine)
+    if array.size(zigzag_lines) > 100
+        line.delete(array.shift(zigzag_lines))
+
+// Keep the original EmreKb market direction formula unchanged.
+market = 1
+market := nz(market[1], 1)
+last_l0 = ta.valuewhen(ta.change(market) != 0, l0, 0)
+last_h0 = ta.valuewhen(ta.change(market) != 0, h0, 0)
+market := not enough_swings ? market : last_l0 == l0 or last_h0 == h0 ? market : market == 1 and l0 < l1 and l0 < l1 - math.abs(h0 - l1) * fib_factor ? -1 : market == -1 and h0 > h1 and h0 > h1 + math.abs(h1 - l0) * fib_factor ? 1 : market
+
+marketChanged = ta.change(market) != 0
+
+// Major structure reuses the script's confirmed EmreKb swing points.
+bullishContinuationPoi = false
+bearishContinuationPoi = false
+if barstate.isconfirmed and enough_swings
+    if show_swing_classes and h0 != h1 and (na(last_classified_high_index) or h0i != last_classified_high_index)
+        highClass = h0 > h1 ? "HH" : "LH"
+        highClassColor = highClass == "HH" ? color.new(color.green, 25) : color.new(color.red, 25)
+        classLabel = label.new(h0i, h0, highClass, style=label.style_label_down, color=color.new(color.black, 100), textcolor=highClassColor, size=size.tiny)
+        array.push(swing_class_labels, classLabel)
+        last_classified_high_index := h0i
+        if array.size(swing_class_labels) > structure_history_limit * 2
+            label.delete(array.shift(swing_class_labels))
+    if show_swing_classes and l0 != l1 and (na(last_classified_low_index) or l0i != last_classified_low_index)
+        lowClass = l0 > l1 ? "HL" : "LL"
+        lowClassColor = lowClass == "HL" ? color.new(color.green, 25) : color.new(color.red, 25)
+        classLabel = label.new(l0i, l0, lowClass, style=label.style_label_up, color=color.new(color.black, 100), textcolor=lowClassColor, size=size.tiny)
+        array.push(swing_class_labels, classLabel)
+        last_classified_low_index := l0i
+        if array.size(swing_class_labels) > structure_history_limit * 2
+            label.delete(array.shift(swing_class_labels))
+
+    majorStateBeforeUpdate = major_structure_state
+    if major_structure_state == 0
+        if h0 > h1 and l0 > l1
+            major_structure_state := 1
+            major_trend_start_bar := bar_index
+            protected_major_low := l0
+            protected_major_low_index := l0i
+        else if h0 < h1 and l0 < l1
+            major_structure_state := -1
+            major_trend_start_bar := bar_index
+            protected_major_high := h0
+            protected_major_high_index := h0i
+
+    if majorStateBeforeUpdate == 1 and l0 > l1
+        protected_major_low := l0
+        protected_major_low_index := l0i
+        if not na(last_bullish_continuation_bos_bar) and l0i > last_bullish_continuation_bos_bar and (na(last_bullish_continuation_hl_index) or l0i != last_bullish_continuation_hl_index)
+            bullishContinuationPoi := true
+            last_bullish_continuation_hl_index := l0i
+    if majorStateBeforeUpdate == -1 and h0 < h1
+        protected_major_high := h0
+        protected_major_high_index := h0i
+        if not na(last_bearish_continuation_bos_bar) and h0i > last_bearish_continuation_bos_bar and (na(last_bearish_continuation_lh_index) or h0i != last_bearish_continuation_lh_index)
+            bearishContinuationPoi := true
+            last_bearish_continuation_lh_index := h0i
+
+    if majorStateBeforeUpdate == 1
+        bullishBos = close > h0 + structure_break_distance and (na(consumed_major_high_index) or h0i != consumed_major_high_index)
+        bearishChoch = not na(protected_major_low) and close < protected_major_low - structure_break_distance and (na(consumed_major_low_index) or protected_major_low_index != consumed_major_low_index)
+        if bearishChoch
+            if show_major_structure and enable_choch
+                chochLine = line.new(protected_major_low_index, protected_major_low, bar_index, protected_major_low, color=color.aqua, width=2)
+                chochLabel = label.new(bar_index, low, "CHOCH", style=label.style_label_up, color=color.new(color.black, 100), textcolor=color.aqua, size=size.small)
+                f_store_structure_event(major_choch_lines, major_choch_labels, chochLine, chochLabel, structure_history_limit)
+            consumed_major_low_index := protected_major_low_index
+            major_structure_state := -2
+            bullish_bos_confirmed := false
+            bearish_bos_confirmed := false
+            major_transition_bar := bar_index
+            transition_bos_level := na
+            transition_bos_level_index := na
+        else if bullishBos
+            if show_major_structure and enable_bos
+                bosLine = line.new(h0i, h0, bar_index, h0, color=color.green, width=2)
+                bosLabel = label.new(bar_index, high, "BOS", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.green, size=size.small)
+                f_store_structure_event(major_bos_lines, major_bos_labels, bosLine, bosLabel, structure_history_limit)
+            consumed_major_high_index := h0i
+            bullish_bos_confirmed := true
+            bearish_bos_confirmed := false
+            last_bullish_continuation_bos_bar := bar_index
+            last_bullish_continuation_hl_index := na
+    else if majorStateBeforeUpdate == -1
+        bearishBos = close < l0 - structure_break_distance and (na(consumed_major_low_index) or l0i != consumed_major_low_index)
+        bullishChoch = not na(protected_major_high) and close > protected_major_high + structure_break_distance and (na(consumed_major_high_index) or protected_major_high_index != consumed_major_high_index)
+        if bullishChoch
+            if show_major_structure and enable_choch
+                chochLine = line.new(protected_major_high_index, protected_major_high, bar_index, protected_major_high, color=color.aqua, width=2)
+                chochLabel = label.new(bar_index, high, "CHOCH", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.aqua, size=size.small)
+                f_store_structure_event(major_choch_lines, major_choch_labels, chochLine, chochLabel, structure_history_limit)
+            consumed_major_high_index := protected_major_high_index
+            major_structure_state := 2
+            bullish_bos_confirmed := false
+            bearish_bos_confirmed := false
+            major_transition_bar := bar_index
+            transition_bos_level := na
+            transition_bos_level_index := na
+        else if bearishBos
+            if show_major_structure and enable_bos
+                bosLine = line.new(l0i, l0, bar_index, l0, color=color.red, width=2)
+                bosLabel = label.new(bar_index, low, "BOS", style=label.style_label_up, color=color.new(color.black, 100), textcolor=color.red, size=size.small)
+                f_store_structure_event(major_bos_lines, major_bos_labels, bosLine, bosLabel, structure_history_limit)
+            consumed_major_low_index := l0i
+            bearish_bos_confirmed := true
+            bullish_bos_confirmed := false
+            last_bearish_continuation_bos_bar := bar_index
+            last_bearish_continuation_lh_index := na
+    else if majorStateBeforeUpdate == 2
+        postChochHigherLow = l0i > major_transition_bar and l0 > l1
+        if na(transition_bos_level) and postChochHigherLow
+            protected_major_low := l0
+            protected_major_low_index := l0i
+            transition_bos_level := h0
+            transition_bos_level_index := h0i
+            major_structure_state := 3
+    else if majorStateBeforeUpdate == -2
+        postChochLowerHigh = h0i > major_transition_bar and h0 < h1
+        if na(transition_bos_level) and postChochLowerHigh
+            protected_major_high := h0
+            protected_major_high_index := h0i
+            transition_bos_level := l0
+            transition_bos_level_index := l0i
+            major_structure_state := -3
+    else if majorStateBeforeUpdate == 3
+        if l0i > protected_major_low_index and l0 > protected_major_low
+            protected_major_low := l0
+            protected_major_low_index := l0i
+        transitionBos = close > transition_bos_level + structure_break_distance and (na(consumed_major_high_index) or transition_bos_level_index != consumed_major_high_index)
+        if transitionBos
+            if show_major_structure and enable_bos
+                bosLine = line.new(transition_bos_level_index, transition_bos_level, bar_index, transition_bos_level, color=color.green, width=2)
+                bosLabel = label.new(bar_index, high, "BOS", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.green, size=size.small)
+                f_store_structure_event(major_bos_lines, major_bos_labels, bosLine, bosLabel, structure_history_limit)
+            consumed_major_high_index := transition_bos_level_index
+            major_structure_state := 1
+            bullish_bos_confirmed := true
+            bearish_bos_confirmed := false
+            major_trend_start_bar := bar_index
+    else if majorStateBeforeUpdate == -3
+        if h0i > protected_major_high_index and h0 < protected_major_high
+            protected_major_high := h0
+            protected_major_high_index := h0i
+        transitionBos = close < transition_bos_level - structure_break_distance and (na(consumed_major_low_index) or transition_bos_level_index != consumed_major_low_index)
+        if transitionBos
+            if show_major_structure and enable_bos
+                bosLine = line.new(transition_bos_level_index, transition_bos_level, bar_index, transition_bos_level, color=color.red, width=2)
+                bosLabel = label.new(bar_index, low, "BOS", style=label.style_label_up, color=color.new(color.black, 100), textcolor=color.red, size=size.small)
+                f_store_structure_event(major_bos_lines, major_bos_labels, bosLine, bosLabel, structure_history_limit)
+            consumed_major_low_index := transition_bos_level_index
+            major_structure_state := -1
+            bearish_bos_confirmed := true
+            bullish_bos_confirmed := false
+            major_trend_start_bar := bar_index
+
+// Internal pivots are a separate optional layer; they do not affect major structure.
+internal_length = math.max(2, int(math.floor(zigzag_len / 2.0)))
+internal_pivot_high = ta.pivothigh(high, internal_length, internal_length)
+internal_pivot_low = ta.pivotlow(low, internal_length, internal_length)
+if barstate.isconfirmed
+    if not na(internal_pivot_high)
+        array.push(internal_high_values, internal_pivot_high)
+        array.push(internal_high_indices, bar_index - internal_length)
+        if array.size(internal_high_values) > 2
+            array.shift(internal_high_values)
+            array.shift(internal_high_indices)
+    if not na(internal_pivot_low)
+        array.push(internal_low_values, internal_pivot_low)
+        array.push(internal_low_indices, bar_index - internal_length)
+        if array.size(internal_low_values) > 2
+            array.shift(internal_low_values)
+            array.shift(internal_low_indices)
+
+internal_swings_ready = array.size(internal_high_values) == 2 and array.size(internal_low_values) == 2
+if show_internal_structure and barstate.isconfirmed and internal_swings_ready
+    internalStateBeforeUpdate = internal_structure_state
+    internalHigh = array.get(internal_high_values, 1)
+    previousInternalHigh = array.get(internal_high_values, 0)
+    internalHighIndex = array.get(internal_high_indices, 1)
+    internalLow = array.get(internal_low_values, 1)
+    previousInternalLow = array.get(internal_low_values, 0)
+    internalLowIndex = array.get(internal_low_indices, 1)
+    if internal_structure_state == 0
+        if internalHigh > previousInternalHigh and internalLow > previousInternalLow
+            internal_structure_state := 1
+            protected_internal_low := internalLow
+            protected_internal_low_index := internalLowIndex
+        else if internalHigh < previousInternalHigh and internalLow < previousInternalLow
+            internal_structure_state := -1
+            protected_internal_high := internalHigh
+            protected_internal_high_index := internalHighIndex
+    if internal_structure_state == 1 and internalLow > previousInternalLow
+        protected_internal_low := internalLow
+        protected_internal_low_index := internalLowIndex
+    if internal_structure_state == -1 and internalHigh < previousInternalHigh
+        protected_internal_high := internalHigh
+        protected_internal_high_index := internalHighIndex
+
+    if internalStateBeforeUpdate != 0 and internal_structure_state == 1
+        internalBearChoch = not na(protected_internal_low) and close < protected_internal_low - structure_break_distance and (na(consumed_internal_low_index) or protected_internal_low_index != consumed_internal_low_index)
+        internalBullBos = close > internalHigh + structure_break_distance and (na(consumed_internal_high_index) or internalHighIndex != consumed_internal_high_index)
+        if internalBearChoch
+            if enable_choch
+                eventLine = line.new(protected_internal_low_index, protected_internal_low, bar_index, protected_internal_low, color=color.new(color.aqua, 20), style=line.style_dotted)
+                eventLabel = label.new(bar_index, low, "iCHOCH", style=label.style_label_up, color=color.new(color.black, 100), textcolor=color.aqua, size=size.tiny)
+                f_store_structure_event(internal_choch_lines, internal_choch_labels, eventLine, eventLabel, structure_history_limit)
+            consumed_internal_low_index := protected_internal_low_index
+            internal_structure_state := -2
+        else if internalBullBos
+            if enable_bos
+                eventLine = line.new(internalHighIndex, internalHigh, bar_index, internalHigh, color=color.new(color.green, 20), style=line.style_dotted)
+                eventLabel = label.new(bar_index, high, "iBOS", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.green, size=size.tiny)
+                f_store_structure_event(internal_bos_lines, internal_bos_labels, eventLine, eventLabel, structure_history_limit)
+            consumed_internal_high_index := internalHighIndex
+    else if internalStateBeforeUpdate != 0 and internal_structure_state == -1
+        internalBullChoch = not na(protected_internal_high) and close > protected_internal_high + structure_break_distance and (na(consumed_internal_high_index) or protected_internal_high_index != consumed_internal_high_index)
+        internalBearBos = close < internalLow - structure_break_distance and (na(consumed_internal_low_index) or internalLowIndex != consumed_internal_low_index)
+        if internalBullChoch
+            if enable_choch
+                eventLine = line.new(protected_internal_high_index, protected_internal_high, bar_index, protected_internal_high, color=color.new(color.aqua, 20), style=line.style_dotted)
+                eventLabel = label.new(bar_index, high, "iCHOCH", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.aqua, size=size.tiny)
+                f_store_structure_event(internal_choch_lines, internal_choch_labels, eventLine, eventLabel, structure_history_limit)
+            consumed_internal_high_index := protected_internal_high_index
+            internal_structure_state := 2
+        else if internalBearBos
+            if enable_bos
+                eventLine = line.new(internalLowIndex, internalLow, bar_index, internalLow, color=color.new(color.red, 20), style=line.style_dotted)
+                eventLabel = label.new(bar_index, low, "iBOS", style=label.style_label_up, color=color.red, size=size.tiny)
+                f_store_structure_event(internal_bos_lines, internal_bos_labels, eventLine, eventLabel, structure_history_limit)
+            consumed_internal_low_index := internalLowIndex
+    else if internalStateBeforeUpdate != 0 and internal_structure_state == 2
+        internalTransitionBos = close > internalHigh + structure_break_distance and (na(consumed_internal_high_index) or internalHighIndex != consumed_internal_high_index)
+        if internalTransitionBos
+            if enable_bos
+                eventLine = line.new(internalHighIndex, internalHigh, bar_index, internalHigh, color=color.new(color.green, 20), style=line.style_dotted)
+                eventLabel = label.new(bar_index, high, "iBOS", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.green, size=size.tiny)
+                f_store_structure_event(internal_bos_lines, internal_bos_labels, eventLine, eventLabel, structure_history_limit)
+            consumed_internal_high_index := internalHighIndex
+            internal_structure_state := 1
+    else if internalStateBeforeUpdate != 0 and internal_structure_state == -2
+        internalTransitionBos = close < internalLow - structure_break_distance and (na(consumed_internal_low_index) or internalLowIndex != consumed_internal_low_index)
+        if internalTransitionBos
+            if enable_bos
+                eventLine = line.new(internalLowIndex, internalLow, bar_index, internalLow, color=color.new(color.red, 20), style=line.style_dotted)
+                eventLabel = label.new(bar_index, low, "iBOS", style=label.style_label_up, color=color.new(color.black, 100), textcolor=color.red, size=size.tiny)
+                f_store_structure_event(internal_bos_lines, internal_bos_labels, eventLine, eventLabel, structure_history_limit)
+            consumed_internal_low_index := internalLowIndex
+            internal_structure_state := -1
+
+structureTrendColor = major_structure_state == 1 ? color.new(color.green, 92) : major_structure_state == -1 ? color.new(color.red, 92) : major_structure_state == 2 or major_structure_state == 3 or major_structure_state == -2 or major_structure_state == -3 ? color.new(color.blue, 94) : na
+bgcolor(shade_major_trend ? structureTrendColor : na)
+
+//====================================================
+// ORIGINAL ORDER BLOCK INDEX CALCULATIONS
+//====================================================
+int bu_ob_index = bar_index
+bu_ob_index := nz(bu_ob_index[1], bar_index)
+if enough_swings and not na(l0i[zigzag_len])
+    for i = h1i to l0i[zigzag_len]
+        index = bar_index - i
+        if index >= 0 and index <= 4900 and open[index] > close[index]
+            bu_ob_index := bar_index[index]
+bu_ob_since = bar_index - bu_ob_index
+
+int be_ob_index = bar_index
+be_ob_index := nz(be_ob_index[1], bar_index)
+if enough_swings and not na(h0i[zigzag_len])
+    for i = l1i to h0i[zigzag_len]
+        index = bar_index - i
+        if index >= 0 and index <= 4900 and open[index] < close[index]
+            be_ob_index := bar_index[index]
+be_ob_since = bar_index - be_ob_index
+
+int be_bb_index = bar_index
+be_bb_index := nz(be_bb_index[1], bar_index)
+if enough_swings
+    for i = h1i - zigzag_len to l1i
+        index = bar_index - i
+        if index >= 0 and index <= 4900 and open[index] > close[index]
+            be_bb_index := bar_index[index]
+be_bb_since = bar_index - be_bb_index
+
+int bu_bb_index = bar_index
+bu_bb_index := nz(bu_bb_index[1], bar_index)
+if enough_swings
+    for i = l1i - zigzag_len to h1i
+        index = bar_index - i
+        if index >= 0 and index <= 4900 and open[index] < close[index]
+            bu_bb_index := bar_index[index]
+bu_bb_since = bar_index - bu_bb_index
+
+//====================================================
+// ORIGINAL MSB + ZONE CREATION
+//====================================================
+if marketChanged and enough_swings
+    if market == 1
+        if not na(latest_bullish_msb_line)
+            line.delete(latest_bullish_msb_line)
+        if not na(latest_bullish_msb_label)
+            label.delete(latest_bullish_msb_label)
+        latest_bullish_msb_line := na
+        latest_bullish_msb_label := na
+        if show_bullish_msb
+            latest_bullish_msb_line := line.new(h1i, h1, h0i, h1, color=color.green, width=2)
+            latest_bullish_msb_label := label.new(int(math.avg(h1i, l0i)), h1, "CHOCH", color=color.new(color.black, 100), style=label.style_label_down, textcolor=color.green, size=size.small)
+        last_bullish_reversal_event_bar := bar_index
+        bu_ob = box.new(bu_ob_index, high[bu_ob_since], bar_index + 10, low[bu_ob_since], bgcolor=bu_ob_color, border_color=bu_ob_border_color, text="DEMAND POI / Bu-OB", text_color=bu_ob_text_color, text_halign=text.align_right, text_size=text_size)
+        bu_bb = box.new(bu_bb_index, high[bu_bb_since], bar_index + 10, low[bu_bb_since], bgcolor=bu_bb_color, border_color=bu_bb_border_color, text="DEMAND POI / " + (l0 < l1 ? "Bu-BB" : "Bu-MB"), text_color=bu_bb_text_color, text_halign=text.align_right, text_size=text_size)
+        array.push(bu_ob_boxes, bu_ob)
+        array.push(bu_bb_boxes, bu_bb)
+        array.push(bu_ob_created_bars, bar_index)
+        array.push(bu_bb_created_bars, bar_index)
+        f_register_zone_setup(bu_ob, "REVERSAL", "OB", bar_index)
+        f_register_zone_setup(bu_bb, "REVERSAL", l0 < l1 ? "BB" : "MB", bar_index)
+
+    if market == -1
+        if not na(latest_bearish_msb_line)
+            line.delete(latest_bearish_msb_line)
+        if not na(latest_bearish_msb_label)
+            label.delete(latest_bearish_msb_label)
+        latest_bearish_msb_line := na
+        latest_bearish_msb_label := na
+        if show_bearish_msb
+            latest_bearish_msb_line := line.new(l1i, l1, l0i, l1, color=color.red, width=2)
+            latest_bearish_msb_label := label.new(int(math.avg(l1i, h0i)), l1, "CHOCH", color=color.new(color.black, 100), style=label.style_label_up, textcolor=color.red, size=size.small)
+        last_bearish_reversal_event_bar := bar_index
+        be_ob = box.new(be_ob_index, high[be_ob_since], bar_index + 10, low[be_ob_since], bgcolor=be_ob_color, border_color=be_ob_border_color, text="SUPPLY POI / Be-OB", text_color=be_ob_text_color, text_halign=text.align_right, text_size=text_size)
+        be_bb = box.new(be_bb_index, high[be_bb_since], bar_index + 10, low[be_bb_since], bgcolor=be_bb_color, border_color=be_bb_border_color, text="SUPPLY POI / " + (h0 > h1 ? "Be-BB" : "Be-MB"), text_color=be_bb_text_color, text_halign=text.align_right, text_size=text_size)
+        array.push(be_ob_boxes, be_ob)
+        array.push(be_bb_boxes, be_bb)
+        array.push(be_ob_created_bars, bar_index)
+        array.push(be_bb_created_bars, bar_index)
+        f_register_zone_setup(be_ob, "REVERSAL", "OB", bar_index)
+        f_register_zone_setup(be_bb, "REVERSAL", h0 > h1 ? "BB" : "MB", bar_index)
+
+// Continuation POIs are created only after a confirmed BOS and a later
+// confirmed HL/LH, using the original OB/BB source-candle calculations.
+if enough_swings and bullishContinuationPoi and market == 1
+    continuationBuOb = box.new(bu_ob_index, high[bu_ob_since], bar_index + 10, low[bu_ob_since], bgcolor=bu_ob_color, border_color=bu_ob_border_color, text="CONTINUATION DEMAND / Bu-OB", text_color=bu_ob_text_color, text_halign=text.align_right, text_size=text_size)
+    continuationBuBb = box.new(bu_bb_index, high[bu_bb_since], bar_index + 10, low[bu_bb_since], bgcolor=bu_bb_color, border_color=bu_bb_border_color, text="CONTINUATION DEMAND / " + (l0 < l1 ? "Bu-BB" : "Bu-MB"), text_color=bu_bb_text_color, text_halign=text.align_right, text_size=text_size)
+    array.push(bu_ob_boxes, continuationBuOb)
+    array.push(bu_bb_boxes, continuationBuBb)
+    array.push(bu_ob_created_bars, bar_index)
+    array.push(bu_bb_created_bars, bar_index)
+    f_register_zone_setup(continuationBuOb, "CONTINUATION", "OB", bar_index)
+    f_register_zone_setup(continuationBuBb, "CONTINUATION", l0 < l1 ? "BB" : "MB", bar_index)
+
+if enough_swings and bearishContinuationPoi and market == -1
+    continuationBeOb = box.new(be_ob_index, high[be_ob_since], bar_index + 10, low[be_ob_since], bgcolor=be_ob_color, border_color=be_ob_border_color, text="CONTINUATION SUPPLY / Be-OB", text_color=be_ob_text_color, text_halign=text.align_right, text_size=text_size)
+    continuationBeBb = box.new(be_bb_index, high[be_bb_since], bar_index + 10, low[be_bb_since], bgcolor=be_bb_color, border_color=be_bb_border_color, text="CONTINUATION SUPPLY / " + (h0 > h1 ? "Be-BB" : "Be-MB"), text_color=be_bb_text_color, text_halign=text.align_right, text_size=text_size)
+    array.push(be_ob_boxes, continuationBeOb)
+    array.push(be_bb_boxes, continuationBeBb)
+    array.push(be_ob_created_bars, bar_index)
+    array.push(be_bb_created_bars, bar_index)
+    f_register_zone_setup(continuationBeOb, "CONTINUATION", "OB", bar_index)
+    f_register_zone_setup(continuationBeBb, "CONTINUATION", h0 > h1 ? "BB" : "MB", bar_index)
+
+//====================================================
+// ZONE MANAGEMENT + SIGNAL CLEANUP
+// Original invalidation rules are retained:
+// bullish zones break on close below bottom;
+// bearish zones break on close above top.
+//====================================================
+if array.size(bu_ob_boxes) > 0
+    for i = array.size(bu_ob_boxes) - 1 to 0
+        zone = array.get(bu_ob_boxes, i)
+        if not na(zone)
+            zoneBottom = box.get_bottom(zone)
+            zoneTop = box.get_top(zone)
+            if close < zoneBottom
+                f_remove_zone(bu_ob_boxes, bu_ob_created_bars, i)
+            else
+                box.set_right(zone, bar_index + 10)
+                f_zone_touch_bar(zone)
+        else
+            f_remove_zone(bu_ob_boxes, bu_ob_created_bars, i)
+
+if array.size(be_ob_boxes) > 0
+    for i = array.size(be_ob_boxes) - 1 to 0
+        zone = array.get(be_ob_boxes, i)
+        if not na(zone)
+            zoneTop = box.get_top(zone)
+            zoneBottom = box.get_bottom(zone)
+            if close > zoneTop
+                f_remove_zone(be_ob_boxes, be_ob_created_bars, i)
+            else
+                box.set_right(zone, bar_index + 10)
+                f_zone_touch_bar(zone)
+        else
+            f_remove_zone(be_ob_boxes, be_ob_created_bars, i)
+
+if array.size(be_bb_boxes) > 0
+    for i = array.size(be_bb_boxes) - 1 to 0
+        zone = array.get(be_bb_boxes, i)
+        if not na(zone)
+            zoneTop = box.get_top(zone)
+            zoneBottom = box.get_bottom(zone)
+            if close > zoneTop
+                f_remove_zone(be_bb_boxes, be_bb_created_bars, i)
+            else
+                box.set_right(zone, bar_index + 10)
+                f_zone_touch_bar(zone)
+        else
+            f_remove_zone(be_bb_boxes, be_bb_created_bars, i)
+
+if array.size(bu_bb_boxes) > 0
+    for i = array.size(bu_bb_boxes) - 1 to 0
+        zone = array.get(bu_bb_boxes, i)
+        if not na(zone)
+            zoneBottom = box.get_bottom(zone)
+            zoneTop = box.get_top(zone)
+            if close < zoneBottom
+                f_remove_zone(bu_bb_boxes, bu_bb_created_bars, i)
+            else
+                box.set_right(zone, bar_index + 10)
+                f_zone_touch_bar(zone)
+        else
+            f_remove_zone(bu_bb_boxes, bu_bb_created_bars, i)
+
+f_trim_zones(bu_ob_boxes, bu_ob_created_bars, bu_bb_boxes, bu_bb_created_bars, max_bullish_zones)
+f_trim_zones(be_ob_boxes, be_ob_created_bars, be_bb_boxes, be_bb_created_bars, max_bearish_zones)
+
+//====================================================
+// TRADE SIGNAL GENERATION
+// Each valid OB and BB/MB is processed independently and may signal once.
+//====================================================
+atr_value = ta.atr(atr_length)
+buySignal = false
+sellSignal = false
+reversalBuySignal = false
+reversalSellSignal = false
+continuationBuySignal = false
+continuationSellSignal = false
+canGenerateSignal = enable_trades and barstate.isconfirmed
+signalDebug = not enable_trades ? "Signals disabled" : market == 1 ? "Waiting for bullish POI reaction" : market == -1 ? "Waiting for bearish POI reaction" : "Waiting for market structure"
+string signalDebugSetupType = "--"
+string signalDebugZoneType = "--"
+
+if canGenerateSignal
+    if array.size(bu_ob_boxes) > 0
+        for i = 0 to array.size(bu_ob_boxes) - 1
+            zone = array.get(bu_ob_boxes, i)
+            if not na(zone)
+                [created, zoneDebug, setupClass, zoneType] = f_process_zone(zone, true, atr_value, market, major_structure_state, bullish_bos_confirmed, bearish_bos_confirmed)
+                signalDebug := zoneDebug
+                signalDebugSetupType := setupClass
+                signalDebugZoneType := zoneType + " (bar " + str.tostring(box.get_left(zone)) + ")"
+                if created
+                    buySignal := true
+                    reversalBuySignal := reversalBuySignal or setupClass == "REVERSAL"
+                    continuationBuySignal := continuationBuySignal or setupClass == "CONTINUATION"
+    if array.size(bu_bb_boxes) > 0
+        for i = 0 to array.size(bu_bb_boxes) - 1
+            zone = array.get(bu_bb_boxes, i)
+            if not na(zone)
+                [created, zoneDebug, setupClass, zoneType] = f_process_zone(zone, true, atr_value, market, major_structure_state, bullish_bos_confirmed, bearish_bos_confirmed)
+                signalDebug := zoneDebug
+                signalDebugSetupType := setupClass
+                signalDebugZoneType := zoneType + " (bar " + str.tostring(box.get_left(zone)) + ")"
+                if created
+                    buySignal := true
+                    reversalBuySignal := reversalBuySignal or setupClass == "REVERSAL"
+                    continuationBuySignal := continuationBuySignal or setupClass == "CONTINUATION"
+    if array.size(be_ob_boxes) > 0
+        for i = 0 to array.size(be_ob_boxes) - 1
+            zone = array.get(be_ob_boxes, i)
+            if not na(zone)
+                [created, zoneDebug, setupClass, zoneType] = f_process_zone(zone, false, atr_value, market, major_structure_state, bullish_bos_confirmed, bearish_bos_confirmed)
+                signalDebug := zoneDebug
+                signalDebugSetupType := setupClass
+                signalDebugZoneType := zoneType + " (bar " + str.tostring(box.get_left(zone)) + ")"
+                if created
+                    sellSignal := true
+                    reversalSellSignal := reversalSellSignal or setupClass == "REVERSAL"
+                    continuationSellSignal := continuationSellSignal or setupClass == "CONTINUATION"
+    if array.size(be_bb_boxes) > 0
+        for i = 0 to array.size(be_bb_boxes) - 1
+            zone = array.get(be_bb_boxes, i)
+            if not na(zone)
+                [created, zoneDebug, setupClass, zoneType] = f_process_zone(zone, false, atr_value, market, major_structure_state, bullish_bos_confirmed, bearish_bos_confirmed)
+                signalDebug := zoneDebug
+                signalDebugSetupType := setupClass
+                signalDebugZoneType := zoneType + " (bar " + str.tostring(box.get_left(zone)) + ")"
+                if created
+                    sellSignal := true
+                    reversalSellSignal := reversalSellSignal or setupClass == "REVERSAL"
+                    continuationSellSignal := continuationSellSignal or setupClass == "CONTINUATION"
+
+// Track intermediate targets for table display, while preserving the original exit rules:
+// stop loss is checked first; a trade is finalized only at SL or TP3.
+if array.size(signalBars) > 0
+    for i = array.size(signalBars) - 1 to 0
+        if array.get(signalBars, i) >= 0
+            isBuy = array.get(signalDirections, i)
+            sl = array.get(signalStops, i)
+            tp1 = array.get(signalTP1Prices, i)
+            tp2 = array.get(signalTP2Prices, i)
+            tp3 = array.get(signalFinalTargets, i)
+            if isBuy
+                if low <= sl
+                    f_finalize_trade(i, "STOPPED OUT")
+                else
+                    if high >= tp1
+                        array.set(signalTP1Completed, i, true)
+                    if high >= tp2
+                        array.set(signalTP2Completed, i, true)
+                    if high >= tp3
+                        array.set(signalTP1Completed, i, true)
+                        array.set(signalTP2Completed, i, true)
+                        array.set(signalTP3Completed, i, true)
+                        f_finalize_trade(i, "COMPLETED")
+            else
+                if high >= sl
+                    f_finalize_trade(i, "STOPPED OUT")
+                else
+                    if low <= tp1
+                        array.set(signalTP1Completed, i, true)
+                    if low <= tp2
+                        array.set(signalTP2Completed, i, true)
+                    if low <= tp3
+                        array.set(signalTP1Completed, i, true)
+                        array.set(signalTP2Completed, i, true)
+                        array.set(signalTP3Completed, i, true)
+                        f_finalize_trade(i, "COMPLETED")
+
+// Keep each active trade segment near the latest bars without extending it indefinitely.
+if array.size(signalBars) > 0
+    for i = 0 to array.size(signalBars) - 1
+        if array.get(signalBars, i) < 0
+            continue
+        int lineStart = array.get(signalBars, i)
+        if lineStart < bar_index
+            lineStart := bar_index
+        lineEnd = lineStart + trade_line_length
+        entryLine = array.get(signalEntryLines, i)
+        stopLine = array.get(signalStopLines, i)
+        tp1Line = array.get(signalTP1Lines, i)
+        tp2Line = array.get(signalTP2Lines, i)
+        tp3Line = array.get(signalTP3Lines, i)
+        if not na(entryLine)
+            line.set_xy1(entryLine, lineStart, line.get_y1(entryLine))
+            line.set_xy2(entryLine, lineEnd, line.get_y1(entryLine))
+        if not na(stopLine)
+            line.set_xy1(stopLine, lineStart, line.get_y1(stopLine))
+            line.set_xy2(stopLine, lineEnd, line.get_y1(stopLine))
+        if not na(tp1Line)
+            line.set_xy1(tp1Line, lineStart, line.get_y1(tp1Line))
+            line.set_xy2(tp1Line, lineEnd, line.get_y1(tp1Line))
+        if not na(tp2Line)
+            line.set_xy1(tp2Line, lineStart, line.get_y1(tp2Line))
+            line.set_xy2(tp2Line, lineEnd, line.get_y1(tp2Line))
+        if not na(tp3Line)
+            line.set_xy1(tp3Line, lineStart, line.get_y1(tp3Line))
+            line.set_xy2(tp3Line, lineEnd, line.get_y1(tp3Line))
+        entryLabel = array.get(signalEntryLabels, i)
+        stopLabel = array.get(signalStopLabels, i)
+        tp1Label = array.get(signalTP1Labels, i)
+        tp2Label = array.get(signalTP2Labels, i)
+        tp3Label = array.get(signalTP3Labels, i)
+        if not na(entryLabel)
+            label.set_x(entryLabel, lineEnd)
+        if not na(stopLabel)
+            label.set_x(stopLabel, lineEnd)
+        if not na(tp1Label)
+            label.set_x(tp1Label, lineEnd)
+        if not na(tp2Label)
+            label.set_x(tp2Label, lineEnd)
+        if not na(tp3Label)
+            label.set_x(tp3Label, lineEnd)
+
+// Compact 11-row table for desktop and mobile readability.
+// Removed Setup, Source Zone, and Signal Debug rows.
+var table tradeTable = table.new(position.top_right, 2, 11, frame_color=color.gray, frame_width=1, border_color=color.gray, border_width=1)
+if barstate.islast
+    // Trend Bias is always the original major-structure state, never the trade direction.
+    biasText = major_structure_state == 1 ? "Bullish" : major_structure_state == -1 ? "Bearish" : major_structure_state == 2 ? "Bullish CHOCH - wait HL" : major_structure_state == 3 ? "Bullish - wait BOS" : major_structure_state == -2 ? "Bearish CHOCH - wait LH" : major_structure_state == -3 ? "Bearish - wait BOS" : "Neutral"
+    biasColor = major_structure_state == 1 ? color.lime : major_structure_state == -1 ? color.rgb(255, 110, 110) : major_structure_state == 0 ? color.silver : color.aqua
+    string displaySignal = "Waiting"
+    string displaySetupType = "--"
+    float displayEntry = na
+    float displayStop = na
+    float displayTP1 = na
+    float displayTP2 = na
+    float displayTP3 = na
+    float displayStrength = na
+    bool displayTP1Done = false
+    bool displayTP2Done = false
+    bool displayTP3Done = false
+    string displayTradeStatus = "No active signal"
+
+    // The table represents only a live, active trade.
+    // Once TP3 completes or SL is hit, all trade price rows clear to "--";
+    // the BUY TP3 / SELL TP3 chart marker remains in historical price action.
+    int displayIndex = -1
+    if array.size(signalBars) > 0
+        for scanIndex = array.size(signalBars) - 1 to 0
+            if array.get(signalBars, scanIndex) >= 0
+                displayIndex := scanIndex
+                break
+
+    if displayIndex >= 0
+        displayIsBuy = array.get(signalDirections, displayIndex)
+        displaySignal := displayIsBuy ? "BUY" : "SELL"
+        displaySetupType := array.get(signalSetupTypes, displayIndex)
+        displayEntry := array.get(signalEntries, displayIndex)
+        displayStop := array.get(signalStops, displayIndex)
+        displayTP1 := array.get(signalTP1Prices, displayIndex)
+        displayTP2 := array.get(signalTP2Prices, displayIndex)
+        displayTP3 := array.get(signalFinalTargets, displayIndex)
+        displayStrength := array.get(signalStrengthScores, displayIndex)
+        displayTP1Done := array.get(signalTP1Completed, displayIndex)
+        displayTP2Done := array.get(signalTP2Completed, displayIndex)
+        displayTP3Done := array.get(signalTP3Completed, displayIndex)
+        displayTradeStatus := array.get(signalTradeStatuses, displayIndex)
+
+    darkCell = color.rgb(24, 30, 42)
+    headerCell = color.rgb(25, 78, 130)
+    doneCell = color.rgb(22, 105, 66)
+    pendingCell = darkCell
+    signalTypeText = displaySignal == "Waiting" ? "Waiting" : displaySignal + " " + displaySetupType
+    scoreWeak = not na(displayStrength) and displayStrength < 70
+    scoreDescription = na(displayStrength) ? "--" : str.tostring(math.round(displayStrength)) + "%" + (scoreWeak ? " (WEAK)" : displayStrength >= 90 ? " (VERY STRONG)" : displayStrength >= 80 ? " (STRONG)" : " (MODERATE)")
+    scoreColor = na(displayStrength) ? color.silver : scoreWeak ? color.orange : displayStrength >= 80 ? color.lime : color.rgb(220, 170, 65)
+    statusColor = displayTradeStatus == "COMPLETED" ? color.lime : displayTradeStatus == "STOPPED OUT" ? color.red : color.white
+
+    // All cells use the smallest Pine text size. Short row names reduce mobile width.
+    table.cell(tradeTable, 0, 0, "BOYKA", text_color=color.white, bgcolor=headerCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 0, "Current", text_color=color.white, bgcolor=headerCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 1, "TF", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 1, timeframe.period, text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 2, "Signal", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 2, signalTypeText, text_color=displaySignal == "BUY" ? color.lime : displaySignal == "SELL" ? color.rgb(255, 110, 110) : color.silver, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 3, "Bias", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 3, biasText, text_color=biasColor, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 4, "Strength", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 4, scoreDescription, text_color=scoreWeak ? color.black : scoreColor, bgcolor=scoreWeak ? color.orange : darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 5, "Status", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 5, displayTradeStatus, text_color=statusColor, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 6, "Entry", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 6, na(displayEntry) ? "--" : str.tostring(displayEntry, format.mintick), text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 7, "SL", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 1, 7, na(displayStop) ? "--" : str.tostring(displayStop, format.mintick), text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 8, "TP1", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    tp1Text = na(displayTP1) ? "--" : str.tostring(displayTP1, format.mintick) + (displayTP1Done ? " (Done)" : " (Wait)")
+    table.cell(tradeTable, 1, 8, tp1Text, text_color=color.white, bgcolor=displayTP1Done ? doneCell : pendingCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 9, "TP2", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    tp2Text = na(displayTP2) ? "--" : str.tostring(displayTP2, format.mintick) + (displayTP2Done ? " (Done)" : " (Wait)")
+    table.cell(tradeTable, 1, 9, tp2Text, text_color=color.white, bgcolor=displayTP2Done ? doneCell : pendingCell, text_size=size.tiny)
+    table.cell(tradeTable, 0, 10, "TP3", text_color=color.white, bgcolor=darkCell, text_size=size.tiny)
+    tp3Text = na(displayTP3) ? "--" : str.tostring(displayTP3, format.mintick) + (displayTP3Done ? " (Done)" : " (Wait)")
+    table.cell(tradeTable, 1, 10, tp3Text, text_color=color.white, bgcolor=displayTP3Done ? doneCell : pendingCell, text_size=size.tiny)
+
+//====================================================
+// CONFIRMED ALERTS
+//====================================================
+alertcondition(marketChanged and market == 1 and enough_swings and barstate.isconfirmed, title="Bullish CHOCH", message="Bullish CHOCH confirmed.")
+alertcondition(marketChanged and market == -1 and enough_swings and barstate.isconfirmed, title="Bearish CHOCH", message="Bearish CHOCH confirmed.")
+alertcondition(reversalBuySignal, title="Reversal BUY", message="REVERSAL BUY: confirmed bullish POI reaction.")
+alertcondition(reversalSellSignal, title="Reversal SELL", message="REVERSAL SELL: confirmed bearish POI reaction.")
+alertcondition(continuationBuySignal, title="Continuation BUY", message="CONTINUATION BUY: confirmed bullish POI reaction.")
+alertcondition(continuationSellSignal, title="Continuation SELL", message="CONTINUATION SELL: confirmed bearish POI reaction.")

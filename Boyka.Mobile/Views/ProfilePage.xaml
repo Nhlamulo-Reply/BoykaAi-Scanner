@@ -22,7 +22,7 @@
                     <Label Text="API base URL" Style="{StaticResource Eyebrow}" />
                     <Entry
                         Text="{Binding BaseUrl, Mode=TwoWay}"
-                        Placeholder="http://localhost:5047"
+                        Placeholder="http://10.0.2.2:5047"
                         Keyboard="Url"
                         ClearButtonVisibility="WhileEditing"
                         TextColor="{StaticResource TextPrimary}"
@@ -30,7 +30,7 @@
                         BackgroundColor="{StaticResource BgElevated}"
                         SemanticProperties.Description="Boyka API base URL" />
                     <Label
-                        Text="HTTPS profile: use https://localhost:7161. On Android emulator, run adb reverse tcp:7161 tcp:7161 and install the ASP.NET development certificate as a CA in Android Settings (requires a device screen lock). This debug app trusts user certificates for localhost only. HTTP profile: use http://localhost:5047. Enter only the base URL, not /swagger."
+                        Text="Android emulator: use http://10.0.2.2:5047 for the local API. Windows: use http://localhost:5047. HTTPS MT5 setup is separate: use https://127.0.0.1:7161 in the EA. Enter only the API base URL, not /swagger."
                         Style="{StaticResource SupportingText}" />
                     <Button
                         Text="Save &amp; test API"

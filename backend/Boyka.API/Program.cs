@@ -31,7 +31,14 @@ if (app.Environment.IsDevelopment())
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseCors("BoykaCors");
 app.UseMiddleware<EaApiKeyMiddleware>();
-app.UseHttpsRedirection();
+// The Android emulator reaches the development host through
+// http://10.0.2.2:5047. Redirecting that request to the local HTTPS listener
+// makes it fail certificate validation. MT5 continues to use the HTTPS
+// listener directly; production keeps HTTPS redirection enabled.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseAuthorization();
 app.MapControllers();
 

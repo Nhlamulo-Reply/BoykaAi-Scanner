@@ -26,6 +26,8 @@
 #property version   "1.00"
 #property strict
 
+#include "Include\\Boyka\\BoykaV3Strategy.mqh"
+
 //--- Input parameters
 input string BackendBaseUrl         = "https://localhost:7161"; // Backend API base URL
 input string ApiKey                 = "";                       // EA API key (from POST /api/mt5/registrations)
@@ -34,8 +36,36 @@ input bool   ExecutionEnabled       = false;                    // Safety switch
 input string EaVersion              = "1.0.0";                 // EA version reported to backend in heartbeats
 input int    MagicNumber            = 20261117;                 // Magic number stamped on every EA order
 input int    SlippagePoints         = 10;                       // Maximum allowed slippage in points
+//--- Phase 3.1 local strategy analysis. Signals are logged only; they are not
+//--- sent to the API and cannot place an order.
+input bool   StrategyAnalysisEnabled = true;                    // Run BOYKA v3 analysis on completed chart bars
+input bool   StrategyDrawZones       = true;                    // Draw active BOYKA v3 supply/demand zones and signal levels
+input int    StrategyZigZagLength    = 9;                       // BOYKA v3 zigzag length
+input double StrategyFibFactor       = 0.33;                    // BOYKA v3 market-shift fib factor
+input int    StrategyAtrLength       = 14;                      // BOYKA v3 ATR length
+input double StrategyStopBufferAtr   = 0.25;                    // Stop buffer in ATR multiples
+input double StrategyRewardRisk      = 5.0;                     // Final target RR, maximum 5
+input int    StrategyConfirmationBars = 10;                     // Confirmation window after zone touch
+input string StrategyVersion         = "BOYKA_v3";             // Stable strategy version included in the local signal ID
+input int    StrategyPendingQueueLimit = 100;                   // Maximum locally queued, not-yet-published signals
 
 #define HTTP_TIMEOUT_MS             5000
+
+datetime g_lastAnalysedClosedBar=0;
+
+// Phase 3.2 signal lifecycle: DETECTED -> CONFIRMED ->
+// PENDING_PUBLICATION. Phase 3.3 will add the authenticated publisher and
+// transition accepted queue items to PUBLISHED.
+struct BoykaPendingSignal
+{
+    string        SignalId;
+    BoykaV3Signal Signal;
+    datetime      QueuedAt;
+    int           PublishAttempts;
+    string        State;
+};
+
+BoykaPendingSignal g_pendingSignals[];
 
 //+------------------------------------------------------------------+
 //|  OnInit — called when EA is attached or terminal restarts        |
@@ -85,6 +115,161 @@ void OnTimer()
     SendAccountSnapshot();
     PollAndExecuteCommand();
     SendPositionSnapshot();
+    PublishPendingStrategySignals();
+    AnalyseCompletedStrategyBar();
+}
+
+//+------------------------------------------------------------------+
+//| AnalyseCompletedStrategyBar                                      |
+//| Runs the Phase 3.1 port once per completed chart bar. It is      |
+//| intentionally local-only: API signal ingestion begins in Phase 3.3.|
+//+------------------------------------------------------------------+
+void AnalyseCompletedStrategyBar()
+{
+    if(!StrategyAnalysisEnabled)
+        return;
+
+    datetime closedBarTime=iTime(_Symbol,_Period,1);
+    if(closedBarTime<=0 || closedBarTime==g_lastAnalysedClosedBar)
+        return;
+    g_lastAnalysedClosedBar=closedBarTime;
+
+    BoykaV3Settings settings;
+    settings.ZigZagLength=StrategyZigZagLength;
+    settings.FibFactor=StrategyFibFactor;
+    settings.AtrLength=StrategyAtrLength;
+    settings.StopBufferAtr=StrategyStopBufferAtr;
+    settings.RewardRisk=StrategyRewardRisk;
+    settings.ConfirmationWindowBars=StrategyConfirmationBars;
+    settings.EnableReversal=true;
+    settings.EnableContinuation=true;
+    settings.AllowTouchOnly=false;
+    settings.UseMinimumBodyAtr=false;
+    settings.MinimumBodyAtr=0.25;
+
+    BoykaV3Signal signal;
+    if(!BoykaV3Analyse(_Symbol,_Period,settings,StrategyDrawZones,signal) || !signal.IsValid)
+        return;
+
+    QueueConfirmedStrategySignal(signal);
+    PublishPendingStrategySignals();
+}
+
+//+------------------------------------------------------------------+
+//| StableSignalTimeframe                                           |
+//| Uses the strategy's compact timeframe format in the signal ID.  |
+//+------------------------------------------------------------------+
+string StableSignalTimeframe(const ENUM_TIMEFRAMES timeframe)
+{
+    switch(timeframe)
+    {
+        case PERIOD_M1:  return "M1";
+        case PERIOD_M5:  return "M5";
+        case PERIOD_M15: return "M15";
+        case PERIOD_M30: return "M30";
+        case PERIOD_H1:  return "H1";
+        case PERIOD_H4:  return "H4";
+        case PERIOD_D1:  return "D1";
+        case PERIOD_W1:  return "W1";
+        default:         return IntegerToString((int)timeframe);
+    }
+}
+
+//+------------------------------------------------------------------+
+//| QueueConfirmedStrategySignal                                    |
+//| Prevents a repeated timer/restart from creating a second event  |
+//| for the same confirmed strategy candle and zone.                |
+//+------------------------------------------------------------------+
+void QueueConfirmedStrategySignal(const BoykaV3Signal &signal)
+{
+    string signalId=StrategyVersion+"|"+_Symbol+"|"+StableSignalTimeframe(_Period)
+                    +"|"+IntegerToString((int)signal.BarTime)
+                    +"|"+(signal.IsBuy ? "BUY" : "SELL")
+                    +"|"+signal.SetupType+"|"+signal.ZoneType;
+
+    for(int index=0;index<ArraySize(g_pendingSignals);index++)
+    {
+        if(g_pendingSignals[index].SignalId==signalId)
+        {
+            Print("[BoykaEA] BOYKA v3 signal suppressed (duplicate): ",signalId);
+            return;
+        }
+    }
+
+    if(ArraySize(g_pendingSignals)>=StrategyPendingQueueLimit)
+    {
+        Print("[BoykaEA] BOYKA v3 signal queue is full; suppressing ",signalId);
+        return;
+    }
+
+    Print("[BoykaEA] BOYKA v3 signal DETECTED: ",signalId);
+    Print("[BoykaEA] BOYKA v3 signal CONFIRMED: ",signal.Reason);
+
+    int next=ArraySize(g_pendingSignals);
+    ArrayResize(g_pendingSignals,next+1);
+    g_pendingSignals[next].SignalId=signalId;
+    g_pendingSignals[next].Signal=signal;
+    g_pendingSignals[next].QueuedAt=TimeGMT();
+    g_pendingSignals[next].PublishAttempts=0;
+    g_pendingSignals[next].State="PENDING_PUBLICATION";
+
+    Print("[BoykaEA] BOYKA v3 signal PENDING_PUBLICATION (local only; not transmitted, not traded): ",
+          signal.IsBuy ? "BUY" : "SELL",
+          " setup=",signal.SetupType,
+          " zone=",signal.ZoneType,
+          " entry=",DoubleToString(signal.Entry,_Digits),
+          " sl=",DoubleToString(signal.StopLoss,_Digits),
+          " tp1=",DoubleToString(signal.TakeProfit1,_Digits),
+          " tp2=",DoubleToString(signal.TakeProfit2,_Digits),
+          " tp3=",DoubleToString(signal.TakeProfit3,_Digits),
+          " strength=",DoubleToString(signal.Strength,1),
+          " id=",signalId);
+}
+
+void RemovePendingStrategySignal(const int index)
+{
+    for(int next=index+1;next<ArraySize(g_pendingSignals);next++)
+        g_pendingSignals[next-1]=g_pendingSignals[next];
+    ArrayResize(g_pendingSignals,ArraySize(g_pendingSignals)-1);
+}
+
+// Phase 3.3 publisher. Success removes a queued event; transient failures
+// retain it for the next timer tick. A 4xx response is non-retryable because
+// the authenticated API rejected the payload or registration.
+void PublishPendingStrategySignals()
+{
+    for(int index=ArraySize(g_pendingSignals)-1;index>=0;index--)
+    {
+        BoykaPendingSignal queued=g_pendingSignals[index];
+        BoykaV3Signal signal=queued.Signal;
+        double risk=MathAbs(signal.Entry-signal.StopLoss);
+        double reward=MathAbs(signal.TakeProfit3-signal.Entry);
+        double rr=risk>0.0 ? reward/risk : 0.0;
+        string json=StringFormat(
+            "{\"signalId\":\"%s\",\"source\":\"BOYKA_MT5_EA\",\"strategy\":\"BOYKA\",\"strategyVersion\":\"%s\",\"eaVersion\":\"%s\",\"brokerSymbol\":\"%s\",\"timeframe\":\"%s\",\"direction\":\"%s\",\"setupType\":\"%s\",\"zoneType\":\"%s\",\"entryPrice\":%.8f,\"stopLoss\":%.8f,\"takeProfit1\":%.8f,\"takeProfit2\":%.8f,\"takeProfit3\":%.8f,\"riskReward\":%.4f,\"signalStrength\":%.2f,\"barTimeUtc\":\"%s\",\"generatedAtUtc\":\"%s\"}",
+            EscapeJson(queued.SignalId),EscapeJson(StrategyVersion),EscapeJson(EaVersion),
+            EscapeJson(_Symbol),StableSignalTimeframe(_Period),signal.IsBuy ? "BUY" : "SELL",
+            EscapeJson(signal.SetupType),EscapeJson(signal.ZoneType),signal.Entry,signal.StopLoss,
+            signal.TakeProfit1,signal.TakeProfit2,signal.TakeProfit3,rr,signal.Strength,
+            StructToIso8601(signal.BarTime),ToIso8601Utc());
+        string responseBody;
+        int statusCode=HttpPost(BackendBaseUrl+"/api/mt5/signals",json,responseBody);
+        if(statusCode==200 || statusCode==202)
+        {
+            Print("[BoykaEA] BOYKA v3 signal PUBLISHED: ",queued.SignalId," HTTP ",statusCode);
+            RemovePendingStrategySignal(index);
+        }
+        else if(statusCode>=400 && statusCode<500)
+        {
+            Print("[BoykaEA] BOYKA v3 signal rejected; removing non-retryable item ",queued.SignalId," HTTP ",statusCode," ",responseBody);
+            RemovePendingStrategySignal(index);
+        }
+        else
+        {
+            g_pendingSignals[index].PublishAttempts++;
+            Print("[BoykaEA] BOYKA v3 signal publish retry pending: ",queued.SignalId," HTTP ",statusCode);
+        }
+    }
 }
 
 //+------------------------------------------------------------------+

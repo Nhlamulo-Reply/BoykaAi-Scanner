@@ -1,6 +1,6 @@
 # Boyka AI — Implementation Status
 
-**Last updated:** 19 November 2026
+**Last updated:** 8 December 2026
 **Scope:** Current repository implementation, not future design intent.
 
 ## 1. Summary
@@ -9,10 +9,12 @@ Boyka AI currently contains a .NET 10 backend with SQL Server persistence,
 backend-side trade/risk validation, mock execution, and a demo-only MT5 Expert
 Advisor (EA) integration path. The EA polls the backend for queued commands,
 submits them through an MT5 demo terminal, and reports results to the backend.
+It also contains Phase 3.1 BOYKA v3 local analysis/chart visuals and the
+Phase 3.2 local signal lifecycle/duplicate-suppression queue.
 
-The mobile project exists as a default .NET MAUI shell only; it is not yet
-connected to the backend. No AI strategy, live-money trading, or production
-deployment has been implemented.
+The mobile project includes its navigation, account selection, signals, trade,
+profile, and API-client layers. AI analysis, live-money trading, and production
+deployment have not been implemented.
 
 ## 2. Solution structure
 
@@ -23,8 +25,9 @@ deployment has been implemented.
 | `backend/Boyka.Infrastructure` | EF Core SQL Server DbContext, migrations, and mock trade execution. |
 | `backend/Boyka.API` | ASP.NET Core API controllers, middleware, dependency registration, Swagger in Development. |
 | `backend/Boyka.Tests` | Unit tests for trade validation, mock execution, MT5 command lifecycle, and account-snapshot validation. |
-| `ea/BoykaEA.mq5` | Demo-only MQL5 EA source. |
-| `Boyka.Mobile` | MAUI starter application; currently the template counter screen. |
+| `ea/BoykaEA.mq5` | Demo-only MQL5 EA source plus Phase 3.1 chart analysis and the local Phase 3.2 signal queue. |
+| `ea/Include/Boyka/BoykaV3Strategy.mqh` | Local-only BOYKA v3 market structure, zone, confirmation, and target calculation module. |
+| `Boyka.Mobile` | MAUI client with Home, Signals, Trade, AI Desk, Profile, typed API client, and local notifications. |
 
 ## 3. Backend foundation
 
@@ -163,7 +166,7 @@ verification steps.
 | --- | --- |
 | .NET solution build | Succeeds with 0 errors in an isolated output directory, so the running local API is not interrupted. |
 | Backend unit tests | 23 passed, 0 failed. |
-| EA compile | MetaEditor compile: 0 errors, 0 warnings. |
+| EA compile | MetaEditor compile: 0 errors, 0 warnings (including Phase 3.1 on 8 December 2026). |
 
 The solution currently emits dependency-vulnerability warnings for existing
 `System.Security.Cryptography.Pkcs` and `System.Security.Cryptography.Xml`
@@ -175,12 +178,16 @@ packages. These warnings were not changed as part of the MT5 implementation.
 - [BoykaAI_Phase_2_1_MT5_Integration_Architecture.md](BoykaAI_Phase_2_1_MT5_Integration_Architecture.md): Phase 2 architecture and design decisions.
 - [ea/README.md](ea/README.md): EA quick start.
 - [ea/EA_BACKEND_INTEGRATION.md](ea/EA_BACKEND_INTEGRATION.md): EA/API provisioning, integration contract, testing, and troubleshooting.
+- [ea/BOYKA_V3_PINE_TO_MQL5_MAPPING.md](ea/BOYKA_V3_PINE_TO_MQL5_MAPPING.md): Phase 3.1 source mapping, scope boundary, and parity procedure.
+- [ea/PHASE_3_1_PARITY_VALIDATION.md](ea/PHASE_3_1_PARITY_VALIDATION.md): current DMCharts reference-run record and remaining broker-feed parity evidence.
 
 ## 7. Not implemented / deliberately deferred
 
 - Live-money trading: the EA is demo-account-only.
 - Mobile screens, backend connectivity, authentication, and trading controls.
-- AI-generated signals, strategies, LangGraph, or Python integration.
+- Authenticated strategy-signal ingestion, persistence, SignalR/push delivery,
+  approval/routing, and AI analytics. The current BOYKA v3 analysis/queue is
+  local EA-only and still needs formal Pine-versus-MT5 parity validation.
 - Persistent account snapshots and persistent MT5 position snapshots.
 - Admin authentication/authorization for EA provisioning and the rest of the
   public API surface.

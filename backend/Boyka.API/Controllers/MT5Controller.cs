@@ -3,6 +3,7 @@ using Boyka.Application.Interfaces;
 using Boyka.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.Concurrent;
 
 namespace Boyka.API.Controllers;
 
@@ -10,6 +11,9 @@ namespace Boyka.API.Controllers;
 [Route("api/mt5")]
 public class MT5Controller : ControllerBase
 {
+    // Phase 3.3 receipt-only deduplication. Durable signal storage starts in
+    // Phase 3.4, so this intentionally resets with the development API.
+    private static readonly ConcurrentDictionary<string, DateTime> ReceivedSignalKeys = new();
     private readonly IEaRegistrationService _registrationService;
     private readonly IMT5CommandService _commandService;
     private readonly IBoykaDbContext _context;
@@ -133,6 +137,25 @@ public class MT5Controller : ControllerBase
             request.Positions.Count);
 
         return Ok();
+    }
+
+    // POST /api/mt5/signals — requires EA key. Receipt only: no persistence,
+    // user delivery, trade command, or broker execution occurs here.
+    [HttpPost("signals")]
+    public ActionResult SubmitSignal([FromBody] MT5SignalSubmissionRequest request)
+    {
+        var registration = GetRegistration();
+        var idempotencyKey = $"{registration.Id:N}:{request.SignalId}";
+
+        if (!ReceivedSignalKeys.TryAdd(idempotencyKey, DateTime.UtcNow))
+            return Ok(new { accepted = true, duplicate = true, signalId = request.SignalId });
+
+        _logger.LogInformation(
+            "MT5 signal receipt: Account={AccountId}, Signal={SignalId}, BrokerSymbol={BrokerSymbol}, Timeframe={Timeframe}, Direction={Direction}, Setup={SetupType}/{ZoneType}",
+            registration.TradingAccountId, request.SignalId, request.BrokerSymbol,
+            request.Timeframe, request.Direction, request.SetupType, request.ZoneType);
+
+        return Accepted(new { accepted = true, duplicate = false, signalId = request.SignalId, receivedAtUtc = DateTime.UtcNow });
     }
 
     private EaRegistration GetRegistration()
