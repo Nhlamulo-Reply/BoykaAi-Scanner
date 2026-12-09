@@ -1,10 +1,12 @@
 using Boyka.API.Extensions;
+using Boyka.API.Hubs;
 using Boyka.API.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddBoykaServices(builder.Configuration);
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddCors(options =>
@@ -41,5 +43,6 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<SignalsHub>("/hubs/signals");
 
 app.Run();

@@ -1,9 +1,13 @@
 using Boyka.Application.DTOs.MT5;
+using Boyka.Application.DTOs.Signals;
 using Boyka.Application.Interfaces;
 using Boyka.Domain.Entities;
+using Boyka.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Collections.Concurrent;
+using Microsoft.AspNetCore.SignalR;
+using Boyka.API.Hubs;
 
 namespace Boyka.API.Controllers;
 
@@ -13,22 +17,28 @@ public class MT5Controller : ControllerBase
 {
     // Phase 3.3 receipt-only deduplication. Durable signal storage starts in
     // Phase 3.4, so this intentionally resets with the development API.
-    private static readonly ConcurrentDictionary<string, DateTime> ReceivedSignalKeys = new();
+    private static readonly ConcurrentDictionary<string, Guid> ReceivedSignalKeys = new();
     private readonly IEaRegistrationService _registrationService;
     private readonly IMT5CommandService _commandService;
+    private readonly ITradeSignalService _tradeSignalService;
     private readonly IBoykaDbContext _context;
     private readonly ILogger<MT5Controller> _logger;
+    private readonly IHubContext<SignalsHub> _signalsHub;
 
     public MT5Controller(
         IEaRegistrationService registrationService,
         IMT5CommandService commandService,
+        ITradeSignalService tradeSignalService,
         IBoykaDbContext context,
-        ILogger<MT5Controller> logger)
+        ILogger<MT5Controller> logger,
+        IHubContext<SignalsHub> signalsHub)
     {
         _registrationService = registrationService;
         _commandService = commandService;
+        _tradeSignalService = tradeSignalService;
         _context = context;
         _logger = logger;
+        _signalsHub = signalsHub;
     }
 
     // POST /api/mt5/registrations — no EA key auth (provisioning)
@@ -142,20 +152,43 @@ public class MT5Controller : ControllerBase
     // POST /api/mt5/signals — requires EA key. Receipt only: no persistence,
     // user delivery, trade command, or broker execution occurs here.
     [HttpPost("signals")]
-    public ActionResult SubmitSignal([FromBody] MT5SignalSubmissionRequest request)
+    public async Task<ActionResult> SubmitSignal([FromBody] MT5SignalSubmissionRequest request)
     {
         var registration = GetRegistration();
         var idempotencyKey = $"{registration.Id:N}:{request.SignalId}";
 
-        if (!ReceivedSignalKeys.TryAdd(idempotencyKey, DateTime.UtcNow))
-            return Ok(new { accepted = true, duplicate = true, signalId = request.SignalId });
+        if (ReceivedSignalKeys.TryGetValue(idempotencyKey, out var duplicateId))
+            return Ok(new { accepted = true, duplicate = true, signalId = request.SignalId, storedSignalId = duplicateId });
+
+        var stored = await _tradeSignalService.CreateAsync(new CreateTradeSignalRequest
+        {
+            Symbol = request.BrokerSymbol,
+            Direction = request.Direction == "BUY" ? TradeDirection.Buy : TradeDirection.Sell,
+            EntryPrice = request.EntryPrice,
+            StopLoss = request.StopLoss,
+            TakeProfit = request.TakeProfit3
+        });
+
+        if (!ReceivedSignalKeys.TryAdd(idempotencyKey, stored.Id))
+            return Ok(new { accepted = true, duplicate = true, signalId = request.SignalId, storedSignalId = ReceivedSignalKeys[idempotencyKey] });
+
+        await _signalsHub.Clients.All.SendAsync("signalCreated", new
+        {
+            id = stored.Id,
+            stored.Symbol,
+            stored.Direction,
+            stored.EntryPrice,
+            stored.StopLoss,
+            stored.TakeProfit,
+            stored.CreatedAt
+        });
 
         _logger.LogInformation(
             "MT5 signal receipt: Account={AccountId}, Signal={SignalId}, BrokerSymbol={BrokerSymbol}, Timeframe={Timeframe}, Direction={Direction}, Setup={SetupType}/{ZoneType}",
             registration.TradingAccountId, request.SignalId, request.BrokerSymbol,
             request.Timeframe, request.Direction, request.SetupType, request.ZoneType);
 
-        return Accepted(new { accepted = true, duplicate = false, signalId = request.SignalId, receivedAtUtc = DateTime.UtcNow });
+        return Accepted(new { accepted = true, duplicate = false, signalId = request.SignalId, storedSignalId = stored.Id, receivedAtUtc = DateTime.UtcNow });
     }
 
     private EaRegistration GetRegistration()

@@ -25,6 +25,7 @@ public static class MauiProgram
 			});
 
 		builder.Services.AddSingleton<IBackendEndpointProvider, BackendEndpointProvider>();
+		builder.Services.AddSingleton<ISignalUpdatesClient, SignalUpdatesClient>();
 		builder.Services.AddSingleton<ISelectedAccountStore, SelectedAccountStore>();
 		builder.Services.AddSingleton<ITradeReviewContext, TradeReviewContext>();
 		builder.Services.AddSingleton<IInAppNotificationService, InAppNotificationService>();

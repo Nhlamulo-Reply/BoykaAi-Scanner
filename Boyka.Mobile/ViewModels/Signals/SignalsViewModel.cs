@@ -13,6 +13,7 @@ public sealed class SignalsViewModel : ObservableObject
     private readonly IBoykaApiClient _apiClient;
     private readonly IBackendEndpointProvider _endpointProvider;
     private readonly ITradeReviewContext _tradeReviewContext;
+    private readonly ISignalUpdatesClient _signalUpdates;
     private bool _isLoading;
     private bool _hasLoadedOnce;
     private bool _isStale;
@@ -230,15 +231,20 @@ public sealed class SignalsViewModel : ObservableObject
     public SignalsViewModel(
         IBoykaApiClient apiClient,
         IBackendEndpointProvider endpointProvider,
-        ITradeReviewContext tradeReviewContext)
+        ITradeReviewContext tradeReviewContext,
+        ISignalUpdatesClient signalUpdates)
     {
         _apiClient = apiClient;
         _endpointProvider = endpointProvider;
         _tradeReviewContext = tradeReviewContext;
+        _signalUpdates = signalUpdates;
+        _signalUpdates.SignalCreated += OnSignalCreatedAsync;
     }
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
+        try { await _signalUpdates.EnsureStartedAsync(cancellationToken); }
+        catch { /* HTTP polling remains the reliable fallback. */ }
         if (IsLoading)
             return;
 
